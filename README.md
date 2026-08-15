@@ -1,0 +1,53 @@
+# 云图库前端（kimo-pic-vue）
+
+云图库（KIMOJU）是一个图片托管与管理平台的前端项目，基于 Vue 3 + Vite + TypeScript + Ant Design Vue 4 构建，视觉采用“晴空云图·明亮”风格。
+
+## 功能特性
+
+- **账号体系**：注册、登录、退出登录、登录态管理与全局权限守卫
+- **图片上传**：本地文件上传（jpg/png，≤2M）、URL 导入、管理员批量抓取创建
+- **图片管理**：创建/修改图片、详情预览与下载、主页搜索与分类/标签筛选
+- **审核体系**：管理员审核通过/拒绝（可填原因）、按审核状态筛选
+- **后台管理**：用户管理、图片管理（固定表头 + 表格内部滚动）
+- **响应式**：桌面端与 375px 移动端适配
+
+## 技术栈
+
+- Vue 3.5（Composition API + `<script setup lang="ts">`）
+- Vite 8、TypeScript
+- Ant Design Vue 4 + @ant-design/icons-vue
+- Vue Router 5、Pinia 4、Axios
+- @umijs/openapi（根据后端 OpenAPI 自动生成 API 代码）
+- ESLint + oxlint + Prettier
+
+## 快速开始
+
+环境要求：Node `^22.18.0 || >=24.12.0`；后端服务运行在 `http://localhost:8123`。
+
+```bash
+npm install
+npm run openapi          # 后端接口文档变更后重新生成 src/api
+npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+```
+
+启动后访问 `http://127.0.0.1:5173`（`localhost` 与 `127.0.0.1` 均可）。
+
+## 常用脚本
+
+| 命令 | 说明 |
+| --- | --- |
+| `npm run dev` | 启动开发服务器 |
+| `npm run type-check` | vue-tsc 类型检查 |
+| `npm run lint` | ESLint + oxlint（带 --fix） |
+| `npm run format` | Prettier 格式化 src |
+| `npm run build` | 类型检查 + 生产构建 |
+| `npm run openapi` | 从后端 OpenAPI 重新生成 API 代码 |
+
+## 本地联调账号
+
+- 管理员：`kimoju / 12345678`
+- 普通用户：`kimo_test_20260811 / 12345678`
+
+## 更多上下文
+
+项目当前状态、技术约定与踩坑记录见 [PROJECT_STATE.md](./PROJECT_STATE.md)，新对话建议先阅读该文档。
