@@ -208,6 +208,8 @@ declare namespace API {
     id?: number
     /** 图片访问地址 */
     url?: string
+    /** 缩略图访问地址 */
+    thumbnailUrl?: string
     /** 图片名称 */
     name?: string
     /** 图片简介 */
@@ -346,6 +348,8 @@ declare namespace API {
     id?: number
     /** 图片访问地址 */
     url?: string
+    /** 缩略图访问地址 */
+    thumbnailUrl?: string
     /** 图片名称 */
     name?: string
     /** 图片简介 */

@@ -248,7 +248,8 @@ onMounted(() => {
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'url'">
               <a-image
-                :src="record.url"
+                :src="record.thumbnailUrl || record.url"
+                :preview="{ src: record.url }"
                 :width="120"
                 :height="80"
                 style="object-fit: cover; border-radius: 8px"

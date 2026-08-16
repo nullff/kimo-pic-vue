@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { listPictureTagCategory, listPictureVoByPage } from '@/api/pictureController'
+import { listPictureTagCategory, listPictureVoByPageWithMultiCache } from '@/api/pictureController'
+import PictureTagList from '@/components/PictureTagList.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -18,21 +19,6 @@ const categoryList = ref<string[]>([])
 const selectedCategory = ref('all')
 const tagList = ref<string[]>([])
 const selectedTagList = ref<string[]>([])
-
-function parseTags(tags?: string[] | string): string[] {
-  if (Array.isArray(tags)) {
-    return tags
-  }
-  if (!tags) {
-    return []
-  }
-  try {
-    const parsed = JSON.parse(tags)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
 
 const pagination = computed(() => ({
   current: searchParams.current ?? 1,
@@ -59,7 +45,7 @@ async function fetchData() {
       }
     })
     params.tags = selectedTags
-    const res = await listPictureVoByPage(params)
+    const res = await listPictureVoByPageWithMultiCache(params)
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
@@ -163,7 +149,7 @@ onMounted(() => {
           <a-card hoverable class="picture-card" @click="doClickPicture(item)">
             <template #cover>
               <img
-                :src="item.url"
+                :src="item.thumbnailUrl || item.url"
                 :alt="item.name || '图片'"
                 class="picture-cover"
                 loading="lazy"
@@ -171,10 +157,7 @@ onMounted(() => {
             </template>
             <a-card-meta :title="item.name || '未命名'">
               <template #description>
-                <div class="picture-tags">
-                  <a-tag color="green">{{ item.category || '默认' }}</a-tag>
-                  <a-tag v-for="tag in parseTags(item.tags)" :key="tag">{{ tag }}</a-tag>
-                </div>
+                <PictureTagList :category="item.category" :tags="item.tags" />
               </template>
             </a-card-meta>
           </a-card>
@@ -289,16 +272,21 @@ onMounted(() => {
   cursor: pointer;
 }
 
+.picture-card :deep(.ant-card-meta-title) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picture-card :deep(.ant-card-meta-description) {
+  height: 24px;
+  overflow: hidden;
+}
+
 .picture-cover {
   height: 180px;
   width: 100%;
   object-fit: cover;
-}
-
-.picture-tags {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
 }
 
 @keyframes cloud-float {
