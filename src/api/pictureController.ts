@@ -26,6 +26,21 @@ export async function editPicture(body: API.PictureEditRequest, options?: { [key
   })
 }
 
+/** 批量编辑图片 批量编辑图片信息 POST /picture/edit/batch */
+export async function editPictureByBatch(
+  body: API.PictureEditByBatchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean>(`/api/picture/edit/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** 根据 id 获取图片（仅管理员） GET /picture/get */
 export async function getPictureById(
   // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
@@ -131,12 +146,58 @@ export async function listPictureVoByPageWithMultiCache(
   })
 }
 
+/** 刷新图片列表缓存（仅管理员） 清除 Caffeine 与 Redis 中 kimo:listPictureVOByPage:* 缓存，下次访问时重新生成 POST /picture/list/page/vo/cache/refresh */
+export async function refreshPictureListCache(options?: { [key: string]: any }) {
+  return request<API.BaseResponseMapStringLong>(`/api/picture/list/page/vo/cache/refresh`, {
+    method: 'POST',
+    ...(options || {}),
+  })
+}
+
+/** 修复图片主色调（仅管理员） 对 picColor 为空的图片重新上传更新，补充主色调信息 POST /picture/repair/picColor */
+export async function repairPictureColor(options?: { [key: string]: any }) {
+  return request<API.BaseResponseMapStringLong>(`/api/picture/repair/picColor`, {
+    method: 'POST',
+    ...(options || {}),
+  })
+}
+
 /** 图片审核 仅管理员可审核 POST /picture/review */
 export async function doPictureReview(
   body: API.PictureReviewRequest,
   options?: { [key: string]: any }
 ) {
   return request<API.BaseResponseBoolean>(`/api/picture/review`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 根据颜色搜索图片 返回相似图片列表 POST /picture/search/color */
+export async function searchPictureByColor(
+  body: API.SearchPictureByColorRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListPictureVO>(`/api/picture/search/color`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 以图搜图 返回相似图片列表 POST /picture/search/picture */
+export async function searchPictureByPicture(
+  body: API.SearchPictureByPictureRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListImageSearchResult>(`/api/picture/search/picture`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

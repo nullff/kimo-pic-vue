@@ -9,7 +9,8 @@ import { editPicture, getPictureVoById, listPictureTagCategory } from '@/api/pic
 const route = useRoute()
 const router = useRouter()
 const submitting = ref(false)
-const uploadType = ref<'file' | 'url'>('file')
+const urlQuery = typeof route.query.url === 'string' ? route.query.url : undefined
+const uploadType = ref<'file' | 'url'>(urlQuery ? 'url' : 'file')
 const picture = ref<API.PictureVO>()
 const pictureForm = reactive<Partial<API.PictureEditRequest>>({})
 const categoryOptions = ref<{ value: string; label: string }[]>([])
@@ -17,6 +18,13 @@ const tagOptions = ref<{ value: string; label: string }[]>([])
 
 const isEdit = computed(() => Boolean(route.query.id))
 const pageTitle = computed(() => (isEdit.value ? '修改图片' : '创建图片'))
+const spaceId = computed<string | undefined>(() => {
+  const querySpaceId = route.query.spaceId
+  if (typeof querySpaceId === 'string' && querySpaceId) {
+    return querySpaceId
+  }
+  return picture.value?.spaceId ? String(picture.value.spaceId) : undefined
+})
 
 function onSuccess(newPicture: API.PictureVO) {
   picture.value = newPicture
@@ -89,12 +97,24 @@ onMounted(() => {
     <h2 class="page-title">{{ pageTitle }}</h2>
 
     <div class="page-card">
+      <a-typography-paragraph v-if="spaceId" type="secondary" class="space-tip">
+        保存至空间：
+        <a :href="`/space/${spaceId}`" target="_blank" rel="noopener noreferrer">
+          空间 {{ spaceId }}
+        </a>
+      </a-typography-paragraph>
+
       <a-tabs v-model:activeKey="uploadType" class="upload-tabs">
         <a-tab-pane key="file" tab="文件上传">
-          <PictureUpload :picture="picture" :on-success="onSuccess" />
+          <PictureUpload :picture="picture" :space-id="spaceId" :on-success="onSuccess" />
         </a-tab-pane>
         <a-tab-pane key="url" tab="URL 上传" force-render>
-          <UrlPictureUpload :picture="picture" :on-success="onSuccess" />
+          <UrlPictureUpload
+            :picture="picture"
+            :space-id="spaceId"
+            :initial-url="urlQuery"
+            :on-success="onSuccess"
+          />
         </a-tab-pane>
       </a-tabs>
 
@@ -167,6 +187,10 @@ onMounted(() => {
   border: 1px solid #e8f1fb;
   border-radius: 20px;
   box-shadow: 0 8px 24px rgba(46, 107, 230, 0.06);
+}
+
+.space-tip {
+  margin-bottom: 8px;
 }
 
 .picture-form {

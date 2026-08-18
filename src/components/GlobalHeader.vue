@@ -54,6 +54,11 @@ const originItems: MenuProps['items'] = [
     title: '图片管理',
   },
   {
+    key: '/admin/spaceManage',
+    label: '空间管理',
+    title: '空间管理',
+  },
+  {
     key: 'github',
     label: h(
       'a',
@@ -87,6 +92,10 @@ function doMenuClick({ key }: { key: string }) {
 
 function goLogin() {
   router.push({ path: '/user/login' })
+}
+
+function goMySpace() {
+  router.push({ path: '/my_space' })
 }
 
 async function doLogout() {
@@ -134,6 +143,10 @@ async function doLogout() {
         </div>
         <template #overlay>
           <a-menu>
+            <a-menu-item key="mySpace" @click="goMySpace">
+              <UserOutlined />
+              我的空间
+            </a-menu-item>
             <a-menu-item key="logout" @click="doLogout">
               <LogoutOutlined />
               退出登录

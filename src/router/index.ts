@@ -49,6 +49,32 @@ const routes: RouteRecordRaw[] = [
     name: 'pictureManage',
     component: () => import('@/views/admin/PictureManagePage.vue'),
   },
+  {
+    path: '/admin/spaceManage',
+    name: 'spaceManage',
+    component: () => import('@/views/admin/SpaceManagePage.vue'),
+  },
+  {
+    path: '/add_space',
+    name: 'addSpace',
+    component: () => import('@/views/AddSpacePage.vue'),
+  },
+  {
+    path: '/my_space',
+    name: 'mySpace',
+    component: () => import('@/views/MySpacePage.vue'),
+  },
+  {
+    path: '/space/:id',
+    name: 'spaceDetail',
+    component: () => import('@/views/SpaceDetailPage.vue'),
+    props: true,
+  },
+  {
+    path: '/search_picture',
+    name: 'searchPicture',
+    component: () => import('@/views/SearchPicturePage.vue'),
+  },
 ]
 
 const router = createRouter({

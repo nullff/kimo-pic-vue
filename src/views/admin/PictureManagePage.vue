@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { computed, onMounted, ref } from 'vue'
+import { PlusOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
-import { deletePicture, listPictureByPage, listPictureTagCategory } from '@/api/pictureController'
+import {
+  deletePicture,
+  listPictureByPage,
+  refreshPictureListCache,
+} from '@/api/pictureController'
 import PictureReviewModal from '@/components/PictureReviewModal.vue'
+import PictureSearchForm from '@/components/PictureSearchForm.vue'
 import { useElementSize } from '@/composables/useElementSize'
 import {
   PIC_REVIEW_STATUS_ENUM,
@@ -13,9 +18,10 @@ import {
 } from '@/constants/picture'
 
 const loading = ref(false)
+const refreshing = ref(false)
 const dataList = ref<API.Picture[]>([])
 const total = ref(0)
-const tagOptions = ref<{ value: string; label: string }[]>([])
+const reviewStatus = ref<number>()
 const reviewModalOpen = ref(false)
 const reviewTargetId = ref<string | number>()
 const reviewTargetStatus = ref<number>()
@@ -24,7 +30,7 @@ const { height: tableAreaHeight } = useElementSize(tableWrapperRef)
 
 const tableScrollY = computed(() => Math.max(tableAreaHeight.value - 120, 160))
 
-const searchParams = reactive<API.PictureQueryRequest>({
+const searchParams = ref<API.PictureQueryRequest>({
   current: 1,
   pageSize: 10,
   sortField: 'createTime',
@@ -47,8 +53,8 @@ const columns: TableColumnsType = [
 ]
 
 const pagination = computed(() => ({
-  current: searchParams.current ?? 1,
-  pageSize: searchParams.pageSize ?? 10,
+  current: searchParams.value.current ?? 1,
+  pageSize: searchParams.value.pageSize ?? 10,
   total: total.value,
   showSizeChanger: true,
   showTotal: (t: number) => `共 ${t} 条`,
@@ -107,20 +113,10 @@ function openReview(record: API.Picture, reviewStatus: number) {
   reviewModalOpen.value = true
 }
 
-async function getTagCategoryOptions() {
-  const res = await listPictureTagCategory()
-  if (res.data.code === 0 && res.data.data) {
-    tagOptions.value = (res.data.data.tagList ?? []).map((data) => ({
-      value: data,
-      label: data,
-    }))
-  }
-}
-
 async function fetchData() {
   loading.value = true
   try {
-    const res = await listPictureByPage({ ...searchParams })
+    const res = await listPictureByPage({ ...searchParams.value, nullSpaceId: true })
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
@@ -132,23 +128,23 @@ async function fetchData() {
   }
 }
 
-function doSearch() {
-  searchParams.current = 1
+function onSearch(newSearchParams: API.PictureQueryRequest) {
+  searchParams.value = {
+    ...searchParams.value,
+    ...newSearchParams,
+    reviewStatus: reviewStatus.value,
+    current: 1,
+  }
   fetchData()
 }
 
-function doReset() {
-  searchParams.searchText = undefined
-  searchParams.category = undefined
-  searchParams.tags = []
-  searchParams.reviewStatus = undefined
-  searchParams.current = 1
-  fetchData()
+function onResetSearch() {
+  reviewStatus.value = undefined
 }
 
 function doTableChange(page: { current?: number; pageSize?: number }) {
-  searchParams.current = page.current ?? 1
-  searchParams.pageSize = page.pageSize ?? 10
+  searchParams.value.current = page.current ?? 1
+  searchParams.value.pageSize = page.pageSize ?? 10
   fetchData()
 }
 
@@ -165,8 +161,23 @@ async function doDelete(id?: number) {
   }
 }
 
+async function doRefreshCache() {
+  refreshing.value = true
+  try {
+    const res = await refreshPictureListCache()
+    if (res.data.code === 0) {
+      message.success('缓存刷新成功')
+    } else {
+      message.error(`刷新缓存失败，${res.data.message ?? '未知错误'}`)
+    }
+  } catch {
+    message.error('刷新缓存失败')
+  } finally {
+    refreshing.value = false
+  }
+}
+
 onMounted(() => {
-  getTagCategoryOptions()
   fetchData()
 })
 </script>
@@ -180,6 +191,12 @@ onMounted(() => {
           <p class="manage-desc">维护云图库中的图片内容</p>
         </div>
         <a-space>
+          <a-button :loading="refreshing" @click="doRefreshCache">
+            <template #icon>
+              <SyncOutlined />
+            </template>
+            刷新缓存
+          </a-button>
           <a-button type="primary" href="/add_picture" target="_blank">
             <template #icon>
               <PlusOutlined />
@@ -192,48 +209,17 @@ onMounted(() => {
         </a-space>
       </div>
 
-      <a-form layout="inline" :model="searchParams" class="search-form" @finish="doSearch">
-        <a-form-item label="关键词">
-          <a-input
-            v-model:value="searchParams.searchText"
-            placeholder="从名称和简介搜索"
-            allow-clear
-          />
-        </a-form-item>
-        <a-form-item label="类型">
-          <a-input v-model:value="searchParams.category" placeholder="请输入类型" allow-clear />
-        </a-form-item>
-        <a-form-item label="标签">
-          <a-select
-            v-model:value="searchParams.tags"
-            :options="tagOptions"
-            mode="tags"
-            placeholder="请输入标签"
-            style="min-width: 180px"
-            allow-clear
-          />
-        </a-form-item>
+      <PictureSearchForm @search="onSearch" @reset="onResetSearch">
         <a-form-item label="审核状态">
           <a-select
-            v-model:value="searchParams.reviewStatus"
+            v-model:value="reviewStatus"
             :options="PIC_REVIEW_STATUS_OPTIONS"
             placeholder="请选择审核状态"
             style="min-width: 180px"
             allow-clear
           />
         </a-form-item>
-        <a-form-item>
-          <a-button type="primary" html-type="submit">
-            <template #icon>
-              <SearchOutlined />
-            </template>
-            搜索
-          </a-button>
-        </a-form-item>
-        <a-form-item>
-          <a-button @click="doReset">重置</a-button>
-        </a-form-item>
-      </a-form>
+      </PictureSearchForm>
 
       <div ref="tableWrapperRef" class="table-wrapper">
         <a-table
@@ -375,13 +361,6 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.search-form {
-  margin-bottom: 20px;
-  padding: 16px;
-  background: #f7fbff;
-  border-radius: 14px;
-}
-
 .table-wrapper {
   flex: 1;
   min-height: 0;
@@ -421,13 +400,5 @@ onMounted(() => {
     display: none;
   }
 
-  .search-form {
-    margin-bottom: 12px;
-    padding: 12px;
-  }
-
-  .search-form :deep(.ant-form-item) {
-    margin-bottom: 8px;
-  }
 }
 </style>

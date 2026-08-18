@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GlobalHeader from '@/components/GlobalHeader.vue'
+import GlobalSider from '@/components/GlobalSider.vue'
 
 const theme = {
   token: {
@@ -17,11 +18,14 @@ const theme = {
         <GlobalHeader />
       </a-layout-header>
 
-      <a-layout-content class="content">
-        <div class="content-inner">
-          <router-view />
-        </div>
-      </a-layout-content>
+      <a-layout class="body-layout">
+        <GlobalSider />
+        <a-layout-content class="content">
+          <div class="content-inner">
+            <router-view />
+          </div>
+        </a-layout-content>
+      </a-layout>
 
       <a-layout-footer class="footer">
         <a href="https://github.com/nullff" target="_blank" rel="noopener noreferrer">KIMOJU</a>
@@ -36,6 +40,10 @@ const theme = {
 .layout {
   min-height: 100vh;
   background: linear-gradient(to bottom, #eaf6ff 0%, #f8fbff 360px, #ffffff 100%);
+}
+
+.body-layout {
+  background: transparent;
 }
 
 .header {

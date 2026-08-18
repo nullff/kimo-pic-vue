@@ -30,3 +30,21 @@ export function downloadImage(url?: string, fileName?: string) {
     saveAs(url, fileName)
   }
 }
+
+export function toHexColor(input?: string): string {
+  if (!input) {
+    return ''
+  }
+  let value = input.trim()
+  if (value.startsWith('#')) {
+    value = value.slice(1)
+  }
+  if (value.startsWith('0x') || value.startsWith('0X')) {
+    value = value.slice(2)
+  }
+  if (!/^[0-9a-fA-F]{1,8}$/.test(value)) {
+    return ''
+  }
+  const hex = parseInt(value, 16).toString(16).padStart(6, '0')
+  return `#${hex.slice(-6)}`
+}

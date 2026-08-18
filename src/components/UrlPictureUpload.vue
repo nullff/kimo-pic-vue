@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { uploadPictureByUrl } from '@/api/pictureController'
 
 interface Props {
   picture?: API.PictureVO
+  spaceId?: string | number
+  initialUrl?: string
   onSuccess?: (newPicture: API.PictureVO) => void
 }
 
 const props = defineProps<Props>()
 const loading = ref(false)
 const fileUrl = ref('')
+
+onMounted(() => {
+  if (props.initialUrl) {
+    fileUrl.value = props.initialUrl
+  }
+})
 
 async function handleUpload() {
   const url = fileUrl.value.trim()
@@ -27,6 +35,9 @@ async function handleUpload() {
     const params: API.PictureUploadRequest = { fileUrl: url }
     if (props.picture?.id) {
       params.id = props.picture.id as unknown as number
+    }
+    if (props.spaceId) {
+      params.spaceId = props.spaceId as unknown as number
     }
     const res = await uploadPictureByUrl(params)
     if (res.data.code === 0 && res.data.data) {
@@ -55,7 +66,7 @@ async function handleUpload() {
       <a-button type="primary" :loading="loading" @click="handleUpload">提交</a-button>
     </a-input-group>
 
-    <p class="url-tip">支持 jpg / jpeg / png / webp 格式，图片大小不超过 2M（由后端校验）</p>
+    <p class="url-tip">支持 jpg / jpeg / png / webp / gif / bmp 格式，图片大小不超过 2M（由后端校验）</p>
 
     <div v-if="picture?.url" class="url-preview">
       <img :src="picture.url" alt="图片预览" />

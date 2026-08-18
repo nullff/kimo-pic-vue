@@ -7,22 +7,40 @@ import request from '@/request'
 
 interface Props {
   picture?: API.PictureVO
+  spaceId?: string | number
   onSuccess?: (newPicture: API.PictureVO) => void
 }
 
 const props = defineProps<Props>()
 const loading = ref(false)
 
+const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+]
+
+const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']
+
+function getFileExtension(name?: string | undefined) {
+  const match = name?.toLowerCase().match(/\.([a-z0-9]+)$/)
+  return match?.[1] ?? ''
+}
+
 function beforeUpload(file: UploadFile) {
-  const isJpgOrPng = file.type === 'image/jpeg' || file.type === 'image/png'
-  if (!isJpgOrPng) {
-    message.error('不支持上传该格式的图片，推荐 jpg 或 png')
+  const isAllowed =
+    ALLOWED_IMAGE_TYPES.includes(file.type ?? '') ||
+    ALLOWED_IMAGE_EXTENSIONS.includes(getFileExtension(file.name))
+  if (!isAllowed) {
+    message.error('不支持上传该格式的图片，支持 jpg / jpeg / png / webp / gif / bmp')
   }
   const isLt2M = (file.size ?? 0) / 1024 / 1024 < 2
   if (!isLt2M) {
     message.error('不能上传超过 2M 的图片')
   }
-  return isJpgOrPng && isLt2M
+  return isAllowed && isLt2M
 }
 
 async function handleUpload(options: { file: File }) {
@@ -31,6 +49,9 @@ async function handleUpload(options: { file: File }) {
     const formData = new FormData()
     if (props.picture?.id) {
       formData.append('id', String(props.picture.id))
+    }
+    if (props.spaceId) {
+      formData.append('spaceId', String(props.spaceId))
     }
     formData.append('file', options.file)
     const res = await request<API.BaseResponsePictureVO>('/api/picture/upload', {
@@ -58,7 +79,7 @@ async function handleUpload(options: { file: File }) {
       :show-upload-list="false"
       :custom-request="handleUpload"
       :before-upload="beforeUpload"
-      accept="image/jpeg,image/png"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.bmp"
     >
       <img v-if="picture?.url" :src="picture.url" alt="图片预览" class="picture-preview" />
       <div v-else class="upload-trigger">

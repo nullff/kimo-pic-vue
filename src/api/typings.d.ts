@@ -17,6 +17,33 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseListImageSearchResult = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: ImageSearchResult[]
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponseListPictureVO = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: PictureVO[]
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponseListSpaceLevel = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: SpaceLevel[]
+    /** 提示信息 */
+    message?: string
+  }
+
   type BaseResponseLoginUserVO = {
     /** 状态码 */
     code?: number
@@ -35,6 +62,15 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseMapStringLong = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: Record<string, any>
+    /** 提示信息 */
+    message?: string
+  }
+
   type BaseResponsePagePicture = {
     /** 状态码 */
     code?: number
@@ -49,6 +85,24 @@ declare namespace API {
     code?: number
     /** 响应数据 */
     data?: PagePictureVO
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponsePageSpace = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: PageSpace
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponsePageSpaceVO = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: PageSpaceVO
     /** 提示信息 */
     message?: string
   }
@@ -85,6 +139,24 @@ declare namespace API {
     code?: number
     /** 响应数据 */
     data?: PictureVO
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponseSpace = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: Space
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponseSpaceVO = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: SpaceVO
     /** 提示信息 */
     message?: string
   }
@@ -129,12 +201,27 @@ declare namespace API {
     id: number
   }
 
+  type getSpaceByIdParams = {
+    id: number
+  }
+
+  type getSpaceVOByIdParams = {
+    id: number
+  }
+
   type getUserByIdParams = {
     id: number
   }
 
   type getUserVOByIdParams = {
     id: number
+  }
+
+  type ImageSearchResult = {
+    /** 缩略图地址 */
+    thumbUrl?: string
+    /** 来源地址 */
+    fromUrl?: string
   }
 
   type LoginUserVO = {
@@ -189,6 +276,34 @@ declare namespace API {
     pages?: number
   }
 
+  type PageSpace = {
+    records?: Space[]
+    total?: number
+    size?: number
+    current?: number
+    orders?: OrderItem[]
+    optimizeCountSql?: any
+    searchCount?: any
+    optimizeJoinOfCountSql?: boolean
+    maxLimit?: number
+    countId?: string
+    pages?: number
+  }
+
+  type PageSpaceVO = {
+    records?: SpaceVO[]
+    total?: number
+    size?: number
+    current?: number
+    orders?: OrderItem[]
+    optimizeCountSql?: any
+    searchCount?: any
+    optimizeJoinOfCountSql?: boolean
+    maxLimit?: number
+    countId?: string
+    pages?: number
+  }
+
   type PageUserVO = {
     records?: UserVO[]
     total?: number
@@ -228,18 +343,39 @@ declare namespace API {
     picScale?: number
     /** 图片格式 */
     picFormat?: string
+    /** 图片主色调 */
+    picColor?: string
     /** 创建用户 id */
     userId?: number
+    /** 空间 id */
+    spaceId?: number
     /** 创建时间 */
     createTime?: string
     /** 编辑时间 */
     editTime?: string
     /** 更新时间 */
     updateTime?: string
+    /** 审核状态：0-待审核; 1-通过; 2-拒绝 */
     reviewStatus?: number
+    /** 审核信息 */
     reviewMessage?: string
+    /** 审核人 id */
     reviewerId?: number
+    /** 审核时间 */
     reviewTime?: string
+  }
+
+  type PictureEditByBatchRequest = {
+    /** 图片 id 列表 */
+    pictureIdList?: number[]
+    /** 空间 id */
+    spaceId?: number
+    /** 分类 */
+    category?: string
+    /** 标签 */
+    tags?: string[]
+    /** 重命名规则，支持 {序号} 动态变量 */
+    nameRule?: string
   }
 
   type PictureEditRequest = {
@@ -294,6 +430,14 @@ declare namespace API {
     reviewMessage?: string
     /** 审核人 id */
     reviewerId?: number
+    /** 空间 id */
+    spaceId?: number
+    /** 是否只查询 spaceId 为 null 的数据 */
+    nullSpaceId?: boolean
+    /** 开始编辑时间 */
+    startEditTime?: string
+    /** 结束编辑时间 */
+    endEditTime?: string
   }
 
   type PictureReviewRequest = {
@@ -341,6 +485,8 @@ declare namespace API {
     fileUrl?: string
     /** 图片名称 */
     picName?: string
+    /** 空间 id */
+    spaceId?: number
   }
 
   type PictureVO = {
@@ -368,6 +514,127 @@ declare namespace API {
     picScale?: number
     /** 图片格式 */
     picFormat?: string
+    /** 图片主色调 */
+    picColor?: string
+    /** 创建用户 id */
+    userId?: number
+    /** 空间 id */
+    spaceId?: number
+    /** 创建时间 */
+    createTime?: string
+    /** 编辑时间 */
+    editTime?: string
+    /** 更新时间 */
+    updateTime?: string
+    /** 创建用户信息 */
+    user?: UserVO
+  }
+
+  type SearchPictureByColorRequest = {
+    /** 图片主色调 */
+    picColor?: string
+    /** 空间 id */
+    spaceId?: number
+  }
+
+  type SearchPictureByPictureRequest = {
+    /** 图片 id */
+    pictureId?: number
+  }
+
+  type Space = {
+    /** 空间id */
+    id?: number
+    /** 空间名称 */
+    spaceName?: string
+    /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
+    spaceLevel?: number
+    /** 空间图片的最大总大小 */
+    maxSize?: number
+    /** 空间图片的最大数量 */
+    maxCount?: number
+    /** 当前空间下图片的总大小 */
+    totalSize?: number
+    /** 当前空间下的图片数量 */
+    totalCount?: number
+    /** 创建用户 id */
+    userId?: number
+    /** 创建时间 */
+    createTime?: string
+    /** 编辑时间 */
+    editTime?: string
+    /** 更新时间 */
+    updateTime?: string
+  }
+
+  type SpaceAddRequest = {
+    /** 空间名称 */
+    spaceName?: string
+    /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
+    spaceLevel?: number
+  }
+
+  type SpaceEditRequest = {
+    /** 空间 id */
+    id: number
+    /** 空间名称 */
+    spaceName?: string
+  }
+
+  type SpaceLevel = {
+    value?: number
+    text?: string
+    maxCount?: number
+    maxSize?: number
+  }
+
+  type SpaceQueryRequest = {
+    /** 当前页号 */
+    current?: number
+    /** 页面大小 */
+    pageSize?: number
+    /** 排序字段 */
+    sortField?: string
+    /** 排序顺序 */
+    sortOrder?: string
+    /** 空间id */
+    id?: number
+    /** 用户 id */
+    userId?: number
+    /** 空间名称 */
+    spaceName?: string
+    /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
+    spaceLevel?: number
+  }
+
+  type SpaceUpdateRequest = {
+    /** 空间id */
+    id?: number
+    /** 空间名称 */
+    spaceName?: string
+    /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
+    spaceLevel?: number
+    /** 空间图片的最大总大小 */
+    maxSize?: number
+    /** 空间图片的最大数量 */
+    maxCount?: number
+  }
+
+  type SpaceVO = {
+    /** id */
+    id?: number
+    /** 空间名称 */
+    spaceName?: string
+    /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
+    spaceLevel?: number
+    /** 空间图片的最大总大小 */
+    maxSize?: number
+    /** 空间图片的最大数量 */
+    maxCount?: number
+    /** 当前空间下图片的总大小 */
+    totalSize?: number
+    /** 当前空间下的图片数量 */
+    totalCount?: number
     /** 创建用户 id */
     userId?: number
     /** 创建时间 */

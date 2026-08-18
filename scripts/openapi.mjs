@@ -15,6 +15,9 @@ generateService({
       if (apiPath.startsWith('/picture')) {
         return ['pictureController']
       }
+      if (apiPath.startsWith('/space')) {
+        return ['spaceController']
+      }
       if (apiPath.startsWith('/file')) {
         return ['fileController']
       }

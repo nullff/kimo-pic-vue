@@ -1,79 +1,47 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
-import { listPictureTagCategory, listPictureVoByPageWithMultiCache } from '@/api/pictureController'
-import PictureTagList from '@/components/PictureTagList.vue'
+import { listPictureVoByPageWithMultiCache } from '@/api/pictureController'
+import PictureList from '@/components/PictureList.vue'
+import PictureSearchForm from '@/components/PictureSearchForm.vue'
 
 const router = useRouter()
 const loading = ref(false)
 const dataList = ref<API.PictureVO[]>([])
 const total = ref(0)
-const searchParams = reactive<API.PictureQueryRequest>({
+const searchParams = ref<API.PictureQueryRequest>({
   current: 1,
   pageSize: 12,
   sortField: 'createTime',
   sortOrder: 'descend',
 })
-const categoryList = ref<string[]>([])
-const selectedCategory = ref('all')
-const tagList = ref<string[]>([])
-const selectedTagList = ref<string[]>([])
-
-const pagination = computed(() => ({
-  current: searchParams.current ?? 1,
-  pageSize: searchParams.pageSize ?? 12,
-  total: total.value,
-  onChange: (page: number, pageSize: number) => {
-    searchParams.current = page
-    searchParams.pageSize = pageSize
-    fetchData()
-  },
-}))
 
 async function fetchData() {
   loading.value = true
   try {
-    const params: API.PictureQueryRequest = { ...searchParams, tags: [] }
-    if (selectedCategory.value !== 'all') {
-      params.category = selectedCategory.value
-    }
-    const selectedTags: string[] = []
-    selectedTagList.value.forEach((checked, index) => {
-      if (checked && tagList.value[index]) {
-        selectedTags.push(tagList.value[index])
-      }
-    })
-    params.tags = selectedTags
-    const res = await listPictureVoByPageWithMultiCache(params)
+    const res = await listPictureVoByPageWithMultiCache({ ...searchParams.value })
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
-    } else {
-      message.error(`获取图片失败，${res.data.message ?? '未知错误'}`)
     }
   } finally {
     loading.value = false
   }
 }
 
-function doSearch() {
-  searchParams.current = 1
+function onPageChange(page: number, pageSize: number) {
+  searchParams.value.current = page
+  searchParams.value.pageSize = pageSize
   fetchData()
 }
 
-async function getTagCategoryOptions() {
-  const res = await listPictureTagCategory()
-  if (res.data.code === 0 && res.data.data) {
-    categoryList.value = res.data.data.categoryList ?? []
-    tagList.value = res.data.data.tagList ?? []
-  } else {
-    message.error(`加载分类标签失败，${res.data.message ?? '未知错误'}`)
+function onSearch(newSearchParams: API.PictureQueryRequest) {
+  searchParams.value = {
+    ...searchParams.value,
+    ...newSearchParams,
+    current: 1,
   }
-}
-
-function doClickPicture(picture: API.PictureVO) {
-  router.push({ path: `/picture/${picture.id}` })
+  fetchData()
 }
 
 function goCreate() {
@@ -81,7 +49,6 @@ function goCreate() {
 }
 
 onMounted(() => {
-  getTagCategoryOptions()
   fetchData()
 })
 </script>
@@ -108,62 +75,17 @@ onMounted(() => {
   </section>
 
   <section class="gallery">
-    <div class="search-bar">
-      <a-input-search
-        v-model:value="searchParams.searchText"
-        placeholder="从海量图片中搜索"
-        enter-button="搜索"
-        size="large"
-        @search="doSearch"
-      />
-    </div>
+    <PictureSearchForm @search="onSearch" />
 
-    <a-tabs v-model:activeKey="selectedCategory" class="category-tabs" @change="doSearch">
-      <a-tab-pane key="all" tab="全部" />
-      <a-tab-pane v-for="category in categoryList" :key="category" :tab="category" />
-    </a-tabs>
+    <PictureList :data-list="dataList" :loading="loading" />
 
-    <div class="tag-bar">
-      <span class="tag-label">标签：</span>
-      <a-space :size="[0, 8]" wrap>
-        <a-checkable-tag
-          v-for="(tag, index) in tagList"
-          :key="tag"
-          v-model:checked="selectedTagList[index]"
-          @change="doSearch"
-        >
-          {{ tag }}
-        </a-checkable-tag>
-      </a-space>
-    </div>
-
-    <a-list
-      :grid="{ gutter: 16, xs: 1, sm: 2, md: 3, lg: 4, xl: 5, xxl: 6 }"
-      :data-source="dataList"
-      :pagination="pagination"
-      :loading="loading"
-      class="picture-list"
-    >
-      <template #renderItem="{ item }">
-        <a-list-item class="picture-item">
-          <a-card hoverable class="picture-card" @click="doClickPicture(item)">
-            <template #cover>
-              <img
-                :src="item.thumbnailUrl || item.url"
-                :alt="item.name || '图片'"
-                class="picture-cover"
-                loading="lazy"
-              />
-            </template>
-            <a-card-meta :title="item.name || '未命名'">
-              <template #description>
-                <PictureTagList :category="item.category" :tags="item.tags" />
-              </template>
-            </a-card-meta>
-          </a-card>
-        </a-list-item>
-      </template>
-    </a-list>
+    <a-pagination
+      class="picture-pagination"
+      v-model:current="searchParams.current"
+      v-model:pageSize="searchParams.pageSize"
+      :total="total"
+      @change="onPageChange"
+    />
 
     <a-empty v-if="!loading && dataList.length === 0" description="还没有图片，快去创建第一张吧" />
   </section>
@@ -238,55 +160,10 @@ onMounted(() => {
   padding: 24px 0 8px;
 }
 
-.search-bar {
-  max-width: 480px;
-  margin: 0 auto 8px;
-}
-
-.category-tabs {
-  margin-bottom: 8px;
-}
-
-.tag-bar {
+.picture-pagination {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
   margin-bottom: 24px;
-}
-
-.tag-label {
-  flex-shrink: 0;
-  color: #4d6480;
-  font-size: 14px;
-}
-
-.picture-list {
-  margin-bottom: 24px;
-}
-
-.picture-item {
-  padding: 0 !important;
-}
-
-.picture-card {
-  cursor: pointer;
-}
-
-.picture-card :deep(.ant-card-meta-title) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picture-card :deep(.ant-card-meta-description) {
-  height: 24px;
-  overflow: hidden;
-}
-
-.picture-cover {
-  height: 180px;
-  width: 100%;
-  object-fit: cover;
 }
 
 @keyframes cloud-float {

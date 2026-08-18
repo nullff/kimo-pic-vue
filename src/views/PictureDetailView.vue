@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { DeleteOutlined, DownloadOutlined, EditOutlined, UserOutlined } from '@ant-design/icons-vue'
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  SearchOutlined,
+  ShareAltOutlined,
+  UserOutlined,
+} from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import { deletePicture, getPictureVoById } from '@/api/pictureController'
 import PictureReviewModal from '@/components/PictureReviewModal.vue'
+import ShareModal from '@/components/ShareModal.vue'
 import { PIC_REVIEW_STATUS_ENUM } from '@/constants/picture'
 import { useLoginUserStore } from '@/stores/loginUser'
-import { downloadImage, formatSize } from '@/utils'
+import { downloadImage, formatSize, toHexColor } from '@/utils'
+
+type PictureVOWithColor = API.PictureVO & { picColor?: string }
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -20,9 +30,12 @@ const deleting = ref(false)
 const reviewModalOpen = ref(false)
 const reviewTargetId = ref<string | number>()
 const reviewTargetStatus = ref<number>()
-const picture = ref<API.PictureVO>()
+const picture = ref<PictureVOWithColor>()
+const shareModalRef = ref<InstanceType<typeof ShareModal> | null>(null)
+const shareLink = ref('')
 
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
+const pictureColor = computed(() => toHexColor(picture.value?.picColor))
 
 const canEdit = computed(() => {
   const loginUser = loginUserStore.loginUser
@@ -56,7 +69,13 @@ function doEdit() {
   if (!id) {
     return
   }
-  router.push({ path: '/add_picture', query: { id: String(id) } })
+  router.push({
+    path: '/add_picture',
+    query: {
+      id: String(id),
+      ...(picture.value?.spaceId ? { spaceId: String(picture.value.spaceId) } : {}),
+    },
+  })
 }
 
 function doDelete() {
@@ -104,6 +123,23 @@ async function doDownload() {
   } finally {
     downloading.value = false
   }
+}
+
+function doSearchPicture() {
+  const id = picture.value?.id
+  if (!id) {
+    return
+  }
+  window.open(`/search_picture?pictureId=${id}`, '_blank', 'noopener')
+}
+
+function doShare() {
+  const id = picture.value?.id
+  if (!id) {
+    return
+  }
+  shareLink.value = `${window.location.protocol}//${window.location.host}/picture/${id}`
+  shareModalRef.value?.openModal()
 }
 
 onMounted(fetchPictureDetail)
@@ -180,14 +216,40 @@ watch(
             <a-descriptions-item label="大小">
               {{ formatSize(picture.picSize) }}
             </a-descriptions-item>
+
+            <a-descriptions-item label="主色调">
+              <a-space :size="8">
+                {{ pictureColor || '-' }}
+                <div
+                  v-if="pictureColor"
+                  class="color-block"
+                  :style="{ backgroundColor: pictureColor }"
+                />
+              </a-space>
+            </a-descriptions-item>
           </a-descriptions>
 
           <div class="action-bar">
-            <a-button type="primary" block :loading="downloading" @click="doDownload">
+            <a-space class="download-row">
+              <a-button type="primary" block :loading="downloading" @click="doDownload">
+                <template #icon>
+                  <DownloadOutlined />
+                </template>
+                下载图片
+              </a-button>
+              <a-button type="primary" ghost block @click="doShare">
+                <template #icon>
+                  <ShareAltOutlined />
+                </template>
+                分享
+              </a-button>
+            </a-space>
+
+            <a-button block @click="doSearchPicture">
               <template #icon>
-                <DownloadOutlined />
+                <SearchOutlined />
               </template>
-              下载图片
+              以图搜图
             </a-button>
 
             <a-space v-if="canEdit" class="edit-actions" :size="12">
@@ -221,6 +283,7 @@ watch(
       :picture-id="reviewTargetId"
       :review-status="reviewTargetStatus"
     />
+    <ShareModal ref="shareModalRef" :link="shareLink" />
   </section>
 </template>
 
@@ -274,12 +337,25 @@ watch(
   gap: 12px;
 }
 
+.download-row {
+  display: flex;
+  width: 100%;
+}
+
 .edit-actions {
   display: flex;
 }
 
 .review-actions {
   display: flex;
+}
+
+.color-block {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #e8f1fb;
+  border-radius: 4px;
 }
 
 @media (max-width: 768px) {
