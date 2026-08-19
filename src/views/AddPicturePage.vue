@@ -2,8 +2,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { EditOutlined, FullscreenOutlined } from '@ant-design/icons-vue'
 import PictureUpload from '@/components/PictureUpload.vue'
 import UrlPictureUpload from '@/components/UrlPictureUpload.vue'
+import ImageCropperModal from '@/components/ImageCropperModal.vue'
+import ImageOutPaintingModal from '@/components/ImageOutPaintingModal.vue'
 import { editPicture, getPictureVoById, listPictureTagCategory } from '@/api/pictureController'
 
 const route = useRoute()
@@ -15,6 +18,8 @@ const picture = ref<API.PictureVO>()
 const pictureForm = reactive<Partial<API.PictureEditRequest>>({})
 const categoryOptions = ref<{ value: string; label: string }[]>([])
 const tagOptions = ref<{ value: string; label: string }[]>([])
+const imageCropperRef = ref<InstanceType<typeof ImageCropperModal>>()
+const imageOutPaintingRef = ref<InstanceType<typeof ImageOutPaintingModal>>()
 
 const isEdit = computed(() => Boolean(route.query.id))
 const pageTitle = computed(() => (isEdit.value ? '修改图片' : '创建图片'))
@@ -27,6 +32,24 @@ const spaceId = computed<string | undefined>(() => {
 })
 
 function onSuccess(newPicture: API.PictureVO) {
+  picture.value = newPicture
+  pictureForm.name = newPicture.name
+}
+
+function onCropSuccess(newPicture: API.PictureVO) {
+  picture.value = newPicture
+  pictureForm.name = newPicture.name
+}
+
+function doEditPicture() {
+  imageCropperRef.value?.openModal()
+}
+
+function doImagePainting() {
+  imageOutPaintingRef.value?.openModal()
+}
+
+function onImageOutPaintingSuccess(newPicture: API.PictureVO) {
   picture.value = newPicture
   pictureForm.name = newPicture.name
 }
@@ -118,6 +141,31 @@ onMounted(() => {
         </a-tab-pane>
       </a-tabs>
 
+      <div v-if="picture" class="edit-bar">
+        <a-space size="middle">
+          <a-button type="primary" ghost @click="doEditPicture">
+            <template #icon><EditOutlined /></template>
+            编辑图片
+          </a-button>
+          <a-button type="primary" ghost @click="doImagePainting">
+            <template #icon><FullscreenOutlined /></template>
+            AI 扩图
+          </a-button>
+        </a-space>
+        <ImageCropperModal
+          ref="imageCropperRef"
+          :image-url="picture.url"
+          :picture="picture"
+          :space-id="spaceId"
+          @success="onCropSuccess"
+        />
+        <ImageOutPaintingModal
+          ref="imageOutPaintingRef"
+          :picture="picture"
+          @success="onImageOutPaintingSuccess"
+        />
+      </div>
+
       <a-form
         v-if="picture"
         layout="vertical"
@@ -199,6 +247,12 @@ onMounted(() => {
 
 .upload-tabs {
   margin-bottom: 4px;
+}
+
+.edit-bar {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 0;
 }
 
 .form-empty {

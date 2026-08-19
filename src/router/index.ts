@@ -75,6 +75,11 @@ const routes: RouteRecordRaw[] = [
     name: 'searchPicture',
     component: () => import('@/views/SearchPicturePage.vue'),
   },
+  {
+    path: '/space_analyze',
+    name: 'spaceAnalyze',
+    component: () => import('@/views/SpaceAnalyzePage.vue'),
+  },
 ]
 
 const router = createRouter({

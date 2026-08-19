@@ -21,6 +21,12 @@ export default defineConfig({
         target: 'http://localhost:8123',
         changeOrigin: true,
       },
+      // 图片托管在腾讯云 COS，通过同源代理避免 canvas 跨域污染（生产环境需 nginx 同样代理 /cos）
+      '/cos': {
+        target: 'https://kimoju-test-1305860849.cos.ap-nanjing.myqcloud.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/cos/, ''),
+      },
     },
   },
 })

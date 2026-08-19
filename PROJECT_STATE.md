@@ -63,7 +63,10 @@ src/
 │   ├── PictureUpload.vue   # 本地上传（受控组件：picture + spaceId + onSuccess；jpg/png/webp/gif/bmp）
 │   ├── UrlPictureUpload.vue# URL 导入（受控组件，同上；支持 initialUrl 自动填入）
 │   ├── PictureReviewModal.vue # 审核通过/拒绝弹窗（填原因，拒绝为危险按钮）
+│   ├── ImageCropperModal.vue # 图片编辑弹窗（裁剪比例/90°与任意角度旋转/缩放，确认后上传覆盖）
+│   ├── ImageOutPaintingModal.vue # AI 扩图弹窗（目标比例/2-3倍扩展、任务轮询、应用结果上传）
 │   ├── PictureTagList.vue  # 图片标签单行省略 + 悬停 Tooltip 展示完整标签
+│   ├── analyze/            # 空间分析组件（SpaceUsage/Category/Tag/Size/User/RankAnalyze）
 │   ├── PictureList.vue     # 图片列表（缩略图/等高卡片；showOp 显示 搜索/分享/编辑/删除 操作）
 │   ├── PictureSearchForm.vue # 图片属性搜索表单（关键词/分类/标签 + 更多筛选：时间/名称/简介/宽高/格式）
 │   ├── ShareModal.vue      # 通用分享弹窗（复制链接 + a-qrcode 二维码）
@@ -71,6 +74,8 @@ src/
 ├── composables/useElementSize.ts  # ResizeObserver 测量元素尺寸
 ├── constants/picture.ts    # 审核状态枚举/映射/选项
 ├── constants/space.ts      # 空间级别枚举/映射/选项（普通 0 / 专业 1 / 旗舰 2）
+├── utils/echarts.ts        # ECharts 按需注册（含词云）+ 分析色板
+├── echarts-wordcloud-shim.ts # echarts-wordcloud 类型 shim（tsconfig paths 映射）
 ├── layouts/BasicLayout.vue # 基础布局（ConfigProvider 主题 + Header + GlobalSider + Content/Footer）
 ├── router/index.ts         # 路由表（懒加载）
 ├── stores/loginUser.ts     # 登录态 store（真实接口）
@@ -83,6 +88,7 @@ src/
     ├── PictureDetailView.vue   # 图片详情（预览/信息/主色调/下载/分享/以图搜图/编辑/删除/审核）
     ├── MySpacePage.vue         # 我的空间中间页（自动跳转）
     ├── SpaceDetailPage.vue     # 空间详情（容量进度条 + 属性搜索 + 颜色搜索 + 批量编辑 + 图片列表）
+    ├── SpaceAnalyzePage.vue    # 空间分析（6 个分析卡片，URL 参数控制范围）
     ├── AddSpacePage.vue        # 创建/编辑空间（级别介绍 + 管理员容量只读随级别）
     ├── SearchPicturePage.vue   # 以图搜图结果页（原图 + 相似图片 + 提取图片闭环）
     ├── UserManageView.vue      # 管理员用户管理
@@ -107,6 +113,9 @@ src/
    - 颜色搜索（空间内）：vue3-colorpicker 选色，按主色调相似度返回结果
 10. **图片分享**：通用 ShareModal（复制链接 + 二维码），详情页与空间卡片操作栏入口
 11. **批量编辑（空间内）**：对当前页图片批量修改分类/标签/命名规则（`{序号}` 占位符）
+12. **基础图片编辑**：创建/修改图片页上传后出现“编辑图片”按钮；弹窗内支持自由/固定比例裁剪（1:1、4:3、16:9、3:4、9:16）、90° 左/右旋转、任意角度旋转（-180°~180° 滑块，canvas 预处理）、放大/缩小；确认后复用 `/picture/upload`（携带 id/spaceId）覆盖保存，公共图库与空间图库均可用
+13. **AI 扩图**：创建/修改图片页“编辑图片”旁新增“AI 扩图”按钮；弹窗左侧原始图、右侧结果图，支持目标比例（自由/1:1/4:3/16:9/3:4/9:16）与倍数（2 倍/3 倍）；创建任务后 3 秒轮询，成功后“应用结果”经 `/picture/upload/url` 携带 id 覆盖保存（不传 spaceId，后端自动复用原图空间）
+14. **空间分析**：`/space_analyze` 页面按 URL 参数支持指定空间/公共图库/全部空间三种范围；6 张卡片：资源使用仪表盘、分类分组条形图、标签词云、大小分段环形饼图、用户上传折线图（日/周/月 + 用户 id 筛选）、空间使用排行柱状图（仅管理员，点击柱子跳转空间详情）；空间详情页与管理页已加分析入口
 
 ## 六、路由与权限
 
@@ -118,6 +127,7 @@ src/
 | `/add_picture/batch` | 批量创建图片 | 仅管理员 |
 | `/picture/:id` | 图片详情 | 公开（私有图片后端校验权限） |
 | `/search_picture` | 以图搜图结果页 | 公开 |
+| `/space_analyze` | 空间分析页（`spaceId`/`queryPublic`/`queryAll` 控制范围，排行仅管理员） | 需登录，范围权限后端校验 |
 | `/my_space` | 我的空间中间页（自动跳转） | 需登录（页面内处理） |
 | `/add_space` | 创建/编辑空间（`?id=` 编辑） | 公开入口，后端校验 |
 | `/space/:id` | 空间详情 | 本人或管理员（后端校验） |
@@ -159,6 +169,17 @@ src/
 15. **颜色搜索**：后端 `Picture` 有 `picColor`，但 `PictureVO` 暂未声明该字段，详情页用交叉类型 `PictureVO & { picColor?: string }` 兼容；色值可能是 `0x080e0` 非标准格式，统一用 `toHexColor` 标准化
 16. **批量编辑**：`PictureEditByBatchRequest` 字段为 `pictureIdList/spaceId/category/tags/nameRule`；命名规则占位符文案为 `{序号}`，只对空间详情页当前页生效
 17. **外部图片防盗链**：百度图床缩略图需 `referrerpolicy="no-referrer"` 展示，否则裂图
+18. **vue-cropper 1.1.4**：`npm i vue-cropper@next`；组件局部引入 `import { VueCropper } from 'vue-cropper'` + `import 'vue-cropper/dist/index.css'`，不用改 main.ts
+19. **vue-cropper 类型 shim**：该库自带 typings 指向缺失声明的 `.vue` 文件，vue-tsc 会报 TS7016；已在 `tsconfig.app.json` 的 paths 将 `vue-cropper` 映射到 `src/vue-cropper-shim.ts`（仅类型检查用，运行时仍解析真实包），新增其方法时需同步补 shim
+20. **vue-cropper 两个坑**：动态更换 `:img` 后必须调 `refresh()` 才会重新加载；切换 `fixedNumber` 后需调 `goAutoCrop()` 重建裁剪框
+21. **图片跨域（COS）**：图片托管在腾讯云 COS，canvas 直接加载会污染；Vite 配置 `/cos` 代理到 COS 域名，`src/utils/image.ts` 的 `toLocalImageUrl` 把 COS URL 转同源地址（保留 query、归一双斜杠）；生产环境需 nginx 做同样代理
+22. **任意角度旋转**：vue-cropper 只支持 90°，采用“原图 + 累计角度 → canvas 旋转 → blob URL → 更新 vue-cropper”方案；旋转为异步任务，需校验当前角度防止过期结果覆盖（旋转期间用户切换角度时丢弃旧结果）
+23. **输出格式**：jpg/jpeg 输出 jpeg（白底），png/webp/gif/bmp 输出 png（规避后端 webp 本地上传缺陷、保留透明通道）；编辑后超过 2M 前端拦截提示
+24. **AI 扩图接口**：`POST /picture/out_painting/create_task`（body 含 pictureId + parameters：`x_scale/y_scale` 为生成字段名、`outputRatio` 可选）与 `GET /picture/out_painting/get_task?taskId=`；任务状态 SUCCEEDED/FAILED/UNKNOWN 结束轮询；OpenAPI 生成时同名 Output 类被合并，`GetOutPaintingTaskResponse.output` 缺 `outputImageUrl`，组件内用交叉类型补充
+25. **AI 扩图注意**：阿里云要求输入图尺寸不能过小（256×256 会报 InvalidParameter.ImageResolution），测试需用大图；扩图任务耗时较长，轮询期间“生成图片”按钮 loading 防重复提交，关闭弹窗不中断轮询（仅组件卸载时清理）
+26. **ECharts 组合**：echarts@5.6 + vue-echarts@7 + echarts-wordcloud@2（vue-echarts 8 要求 echarts 6，与词云扩展不兼容）；按需注册集中在 `src/utils/echarts.ts`；echarts-wordcloud 为副作用注册且无类型声明，tsconfig paths 映射到 shim
+27. **ECharts 类型坑**：事件参数类型需从 `echarts/core` 导入 `ECElementEvent`（从 `echarts` 导入会与 vue-echarts 内部类型冲突）；wordCloud 系列不在 EChartsOption 类型内，option 用 `as EChartsOption` 断言
+28. **分析组件约定**：统一 Props `queryAll/queryPublic/spaceId`，`watchEffect` 驱动加载（用户分析组件额外响应 timeDimension/userId）；范围参数变化自动重新加载；空数据显示 a-empty
 
 ## 九、联调环境与测试账号
 
@@ -182,7 +203,7 @@ src/
 
 ### 当前状态
 
-- 已完成：空间体系、属性搜索、以图搜图、颜色搜索、分享、批量编辑、多级缓存/缩略图、刷新缓存、上传格式扩展；全部通过静态检查与浏览器联调
+- 已完成：空间体系、属性搜索、以图搜图、颜色搜索、分享、批量编辑、多级缓存/缩略图、刷新缓存、上传格式扩展、基础图片编辑（裁剪/旋转/缩放）、AI 扩图、空间分析；全部通过静态检查与浏览器联调
 - 未提交历史：本文件编写时工作区包含大量未提交改动（空间/搜索/分享/批量编辑等），下次提交建议整体提交一次
 
 ### 已知问题（需要后端配合或后续处理）

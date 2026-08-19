@@ -31,7 +31,7 @@ const columns: TableColumnsType = [
   { title: '用户 ID', dataIndex: 'userId', key: 'userId', width: 120 },
   { title: '创建时间', dataIndex: 'createTime', key: 'createTime', width: 170 },
   { title: '编辑时间', dataIndex: 'editTime', key: 'editTime', width: 170 },
-  { title: '操作', key: 'action', width: 140 },
+  { title: '操作', key: 'action', width: 190 },
 ]
 
 const pagination = computed(() => ({
@@ -115,12 +115,20 @@ onMounted(fetchData)
           <h1 class="manage-title">空间管理</h1>
           <p class="manage-desc">维护云图库中的私有空间</p>
         </div>
-        <a-button type="primary" href="/add_space" target="_blank">
-          <template #icon>
-            <PlusOutlined />
-          </template>
-          创建空间
-        </a-button>
+        <a-space wrap>
+          <a-button type="primary" href="/add_space" target="_blank">
+            <template #icon>
+              <PlusOutlined />
+            </template>
+            创建空间
+          </a-button>
+          <a-button type="primary" ghost href="/space_analyze?queryPublic=1" target="_blank">
+            分析公共图库
+          </a-button>
+          <a-button type="primary" ghost href="/space_analyze?queryAll=1" target="_blank">
+            分析全空间
+          </a-button>
+        </a-space>
       </div>
 
       <a-form layout="inline" :model="searchParams" class="search-form" @finish="doSearch">
@@ -192,6 +200,14 @@ onMounted(fetchData)
 
             <template v-else-if="column.key === 'action'">
               <a-space>
+                <a-button
+                  type="link"
+                  size="small"
+                  :href="`/space_analyze?spaceId=${record.id}`"
+                  target="_blank"
+                >
+                  分析
+                </a-button>
                 <a-button type="link" size="small" :href="`/add_space?id=${record.id}`" target="_blank">
                   编辑
                 </a-button>

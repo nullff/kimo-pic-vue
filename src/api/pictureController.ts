@@ -154,6 +154,39 @@ export async function refreshPictureListCache(options?: { [key: string]: any }) 
   })
 }
 
+/** 创建 AI 扩图任务 返回任务 ID POST /picture/out_painting/create_task */
+export async function createPictureOutPaintingTask(
+  body: API.CreatePictureOutPaintingTaskRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseCreateOutPaintingTaskResponse>(
+    `/api/picture/out_painting/create_task`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      data: body,
+      ...(options || {}),
+    }
+  )
+}
+
+/** 查询 AI 扩图任务 返回任务详情 GET /picture/out_painting/get_task */
+export async function getPictureOutPaintingTask(
+  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
+  params: API.getPictureOutPaintingTaskParams,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseGetOutPaintingTaskResponse>(`/api/picture/out_painting/get_task`, {
+    method: 'GET',
+    params: {
+      ...params,
+    },
+    ...(options || {}),
+  })
+}
+
 /** 修复图片主色调（仅管理员） 对 picColor 为空的图片重新上传更新，补充主色调信息 POST /picture/repair/picColor */
 export async function repairPictureColor(options?: { [key: string]: any }) {
   return request<API.BaseResponseMapStringLong>(`/api/picture/repair/picColor`, {

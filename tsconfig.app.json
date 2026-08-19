@@ -8,7 +8,11 @@
 
     // Path mapping for cleaner imports.
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      // vue-cropper 自带 typings 不完整（指向缺失声明的 .vue），类型检查映射到项目 shim
+      "vue-cropper": ["./src/vue-cropper-shim.ts"],
+      // echarts-wordcloud 无类型声明，类型检查映射到项目 shim
+      "echarts-wordcloud": ["./src/echarts-wordcloud-shim.ts"]
     },
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.

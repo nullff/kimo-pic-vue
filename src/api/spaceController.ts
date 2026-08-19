@@ -14,6 +14,96 @@ export async function addSpace(body: API.SpaceAddRequest, options?: { [key: stri
   })
 }
 
+/** 获取空间分类使用状态 获取空间分类使用状态 POST /space/analyze/category */
+export async function getSpaceCategoryAnalyze(
+  body: API.SpaceCategoryAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListSpaceCategoryAnalyzeResponse>(`/api/space/analyze/category`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取空间排名分析 获取空间排名分析 POST /space/analyze/rank */
+export async function getSpaceRankAnalyze(
+  body: API.SpaceRankAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListSpace>(`/api/space/analyze/rank`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取空间大小使用状态 获取空间大小使用状态 POST /space/analyze/size */
+export async function getSpaceSizeAnalyze(
+  body: API.SpaceSizeAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListSpaceSizeAnalyzeResponse>(`/api/space/analyze/size`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取空间标签使用状态 获取空间标签使用状态 POST /space/analyze/tag */
+export async function getSpaceTagAnalyze(
+  body: API.SpaceTagAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListSpaceTagAnalyzeResponse>(`/api/space/analyze/tag`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取空间使用状态 获取空间使用状态 POST /space/analyze/usage */
+export async function getSpaceUsageAnalyze(
+  body: API.SpaceUsageAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseSpaceUsageAnalyzeResponse>(`/api/space/analyze/usage`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取空间用户上传行为分析 获取空间用户上传行为分析 POST /space/analyze/user */
+export async function getSpaceUserAnalyze(
+  body: API.SpaceUserAnalyzeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListSpaceUserAnalyzeResponse>(`/api/space/analyze/user`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** 为未创建空间的用户批量创建空间（仅管理员） 检查所有用户是否已创建私人空间，为未创建的用户一键创建 POST /space/batch/create */
 export async function batchCreateSpace(options?: { [key: string]: any }) {
   return request<API.BaseResponseMapStringLong>(`/api/space/batch/create`, {
