@@ -59,7 +59,7 @@ src/
 ├── api/                    # npm run openapi 生成（user/picture/space/file/health + typings.d.ts）
 ├── components/
 │   ├── GlobalHeader.vue    # 全局头部：logo、菜单、登录态/退出、按角色过滤菜单、头像下拉“我的空间”
-│   ├── GlobalSider.vue     # 全局侧边栏：公共图库 / 我的空间（登录显示，<992px 折叠）
+│   ├── GlobalSider.vue     # 全局侧边栏：公共图库 / 我的空间 / 创建团队 + “我的团队”分组（登录显示，<992px 折叠）
 │   ├── PictureUpload.vue   # 本地上传（受控组件：picture + spaceId + onSuccess；jpg/png/webp/gif/bmp）
 │   ├── UrlPictureUpload.vue# URL 导入（受控组件，同上；支持 initialUrl 自动填入）
 │   ├── PictureReviewModal.vue # 审核通过/拒绝弹窗（填原因，拒绝为危险按钮）
@@ -133,7 +133,7 @@ src/
 | `/spaceUserManage/:id` | 空间成员管理 | 需 `spaceUser:manage`（后端校验） |
 | `/my_space` | 我的空间中间页（自动跳转） | 需登录（页面内处理） |
 | `/add_space` | 创建/编辑空间（`?id=` 编辑） | 公开入口，后端校验 |
-| `/space/:id` | 空间详情 | 本人或管理员（后端校验） |
+| `/space/:id` | 空间详情 | 本人/管理员/团队成员（后端校验） |
 | `/user/login`、`/user/register` | 登录/注册 | 公开 |
 | `/admin/userManage` | 用户管理 | 仅管理员 |
 | `/admin/pictureManage` | 图片管理 | 仅管理员 |
@@ -186,10 +186,16 @@ src/
 29. **团队空间常量**：`SPACE_TYPE_*`（私有 0/团队 1）、`SPACE_ROLE_*`（viewer/editor/admin）、`SPACE_PERMISSION_ENUM`（spaceUser:manage、picture:view/upload/edit/delete）在 `src/constants/space.ts`
 30. **团队空间权限**：后端 SpaceUserAuthManager + `@SaSpaceCheckPermission` 提供成员权限；`getSpaceVOById` 按 permissionList 非空放行、`listPictureVOByPage` 删除 owner-only 遗留校验（后端已配合修复）；图片详情页权限语义：permissionList 非空时严格按权限列表，公共图库按本人/管理员
 31. **数据库约束**：space 表唯一索引由 `uk_userId` 调整为 `(userId, spaceType)` 联合唯一，允许“一私有多团队”；创建团队空间需先执行对应 SQL 迁移
+32. **本地环境与 git 注意**：
+    - 沙箱 helper 曾因 `.git` 目录 ACL 归属异常（目录 owner 是另一个 SID）导致 `setup refresh` 失败、所有命令行不可用；修复方式：管理员 PowerShell 执行 `takeown /f <项目> /r /d y` + `icacls <项目> /grant "*<当前用户SID>:(OI)(CI)F" /t`
+    - 沙箱正常后 `.git` 目录会被设置只读 DENY ACE（沙箱内进程无法写 `.git`），`git add/commit` 需走提权（`require_escalated`）执行；`git status/log` 可用 `git -c safe.directory='<项目路径>'` 在沙箱内读取
+    - 后端启动：本机默认 JAVA_HOME 是 JDK 17，但后端要求 Java 21，需用 `C:\Users\nullff\.jdks\ms-21.0.7`；同时需注入环境变量 `ALIYUN_AI_API_KEY`（AI 扩图依赖，用户环境变量中不存在，需在 IDEA 运行配置或启动命令中设置）
+    - 前端 dev server 建议以非沙箱方式启动（沙箱内出站受限曾导致 `/cos` 代理 502）
+    - MySQL 客户端路径：`D:\environment\MySQL\MySQL Server 8.0\bin\mysql.exe`（库 `xm-kimopic`，root/abc123，仅本机联调用）
 
 ## 九、联调环境与测试账号
 
-- 后端：`http://localhost:8123`（需自行启动；`/api/health` 返回 `{"code":0,"data":"ok"}`）
+- 后端：`http://localhost:8123`（需自行启动；Java 21 + `ALIYUN_AI_API_KEY` 环境变量；`/api/health` 返回 `{"code":0,"data":"ok"}`）
 - 管理员：`kimoju / 12345678`（已有空间：旗舰版）
 - 普通用户：`kimo_test_20260811 / 12345678`（已有空间：普通版）
 - 测试图片资源：`node_modules/.tmp/upload-test.png`、`test-upload.webp`（临时生成）
@@ -210,14 +216,14 @@ src/
 ### 当前状态
 
 - 已完成：空间体系、属性搜索、以图搜图、颜色搜索、分享、批量编辑、多级缓存/缩略图、刷新缓存、上传格式扩展、基础图片编辑（裁剪/旋转/缩放）、AI 扩图、空间分析、团队空间（成员管理 + 权限控制）；全部通过静态检查与浏览器联调
-- 未提交历史：本文件编写时工作区包含大量未提交改动（空间/搜索/分享/批量编辑等），下次提交建议整体提交一次
+- 已提交：`7eae225`（基础图片编辑 + AI 扩图 + 空间分析）、`a089611`（团队空间 + 成员管理 + 权限控制）；工作区当前干净
 
 ### 已知问题（需要后端配合或后续处理）
 
 1. **后端本地上传不支持 webp**：`/picture/upload` 对 webp 返回“上传失败”（URL 导入 webp 正常）；前端已放开格式，需后端补充 webp 解码支持
 2. **图片列表接口需登录**：后端当前 `/picture/list/page/vo*` 未登录返回 40100，未登录访问首页会被跳登录；如预期首页公开需后端放宽
-3. **PictureVO 缺 picColor**：详情页主色调展示依赖后端在 PictureVO 补充该字段
-4. **以图搜图无原图字段**：`ImageSearchResult` 只有 `thumbUrl/fromUrl`，“提取图片”上传的是缩略图地址；如需原图需后端补充字段
+3. **以图搜图无原图字段**：`ImageSearchResult` 只有 `thumbUrl/fromUrl`，“提取图片”上传的是缩略图地址；如需原图需后端补充字段
+4. **成员删除接口待核实**：以管理员删除非创建者成员时偶发返回 40101（创建者/自己可删），需确认后端删除成员的权限规则；清理测试数据可用 SQL `DELETE FROM space_user WHERE spaceId=<id>` 兜底
 
 ### 尚未开发（可作为后续方向）
 
