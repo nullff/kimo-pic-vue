@@ -89,6 +89,7 @@ src/
     ├── MySpacePage.vue         # 我的空间中间页（自动跳转）
     ├── SpaceDetailPage.vue     # 空间详情（容量进度条 + 属性搜索 + 颜色搜索 + 批量编辑 + 图片列表）
     ├── SpaceAnalyzePage.vue    # 空间分析（6 个分析卡片，URL 参数控制范围）
+    ├── SpaceUserManagePage.vue # 空间成员管理（添加/改角色/删除成员）
     ├── AddSpacePage.vue        # 创建/编辑空间（级别介绍 + 管理员容量只读随级别）
     ├── SearchPicturePage.vue   # 以图搜图结果页（原图 + 相似图片 + 提取图片闭环）
     ├── UserManageView.vue      # 管理员用户管理
@@ -116,6 +117,7 @@ src/
 12. **基础图片编辑**：创建/修改图片页上传后出现“编辑图片”按钮；弹窗内支持自由/固定比例裁剪（1:1、4:3、16:9、3:4、9:16）、90° 左/右旋转、任意角度旋转（-180°~180° 滑块，canvas 预处理）、放大/缩小；确认后复用 `/picture/upload`（携带 id/spaceId）覆盖保存，公共图库与空间图库均可用
 13. **AI 扩图**：创建/修改图片页“编辑图片”旁新增“AI 扩图”按钮；弹窗左侧原始图、右侧结果图，支持目标比例（自由/1:1/4:3/16:9/3:4/9:16）与倍数（2 倍/3 倍）；创建任务后 3 秒轮询，成功后“应用结果”经 `/picture/upload/url` 携带 id 覆盖保存（不传 spaceId，后端自动复用原图空间）
 14. **空间分析**：`/space_analyze` 页面按 URL 参数支持指定空间/公共图库/全部空间三种范围；6 张卡片：资源使用仪表盘、分类分组条形图、标签词云、大小分段环形饼图、用户上传折线图（日/周/月 + 用户 id 筛选）、空间使用排行柱状图（仅管理员，点击柱子跳转空间详情）；空间详情页与管理页已加分析入口
+15. **团队空间**：`/add_space?type=1` 创建团队空间；侧边栏“创建团队”入口与“我的团队”分组（listMyTeamSpace）；`/spaceUserManage/:id` 成员管理（添加成员含角色选择、角色下拉修改、删除成员）；空间详情页/图片列表/图片详情按 `permissionList` 控制按钮显隐（管理员全权限、编辑者可上传/编辑/删除、浏览者只读）；空间管理页新增空间类别列与按类别搜索；我的空间只跳私有空间
 
 ## 六、路由与权限
 
@@ -128,6 +130,7 @@ src/
 | `/picture/:id` | 图片详情 | 公开（私有图片后端校验权限） |
 | `/search_picture` | 以图搜图结果页 | 公开 |
 | `/space_analyze` | 空间分析页（`spaceId`/`queryPublic`/`queryAll` 控制范围，排行仅管理员） | 需登录，范围权限后端校验 |
+| `/spaceUserManage/:id` | 空间成员管理 | 需 `spaceUser:manage`（后端校验） |
 | `/my_space` | 我的空间中间页（自动跳转） | 需登录（页面内处理） |
 | `/add_space` | 创建/编辑空间（`?id=` 编辑） | 公开入口，后端校验 |
 | `/space/:id` | 空间详情 | 本人或管理员（后端校验） |
@@ -180,6 +183,9 @@ src/
 26. **ECharts 组合**：echarts@5.6 + vue-echarts@7 + echarts-wordcloud@2（vue-echarts 8 要求 echarts 6，与词云扩展不兼容）；按需注册集中在 `src/utils/echarts.ts`；echarts-wordcloud 为副作用注册且无类型声明，tsconfig paths 映射到 shim
 27. **ECharts 类型坑**：事件参数类型需从 `echarts/core` 导入 `ECElementEvent`（从 `echarts` 导入会与 vue-echarts 内部类型冲突）；wordCloud 系列不在 EChartsOption 类型内，option 用 `as EChartsOption` 断言
 28. **分析组件约定**：统一 Props `queryAll/queryPublic/spaceId`，`watchEffect` 驱动加载（用户分析组件额外响应 timeDimension/userId）；范围参数变化自动重新加载；空数据显示 a-empty
+29. **团队空间常量**：`SPACE_TYPE_*`（私有 0/团队 1）、`SPACE_ROLE_*`（viewer/editor/admin）、`SPACE_PERMISSION_ENUM`（spaceUser:manage、picture:view/upload/edit/delete）在 `src/constants/space.ts`
+30. **团队空间权限**：后端 SpaceUserAuthManager + `@SaSpaceCheckPermission` 提供成员权限；`getSpaceVOById` 按 permissionList 非空放行、`listPictureVOByPage` 删除 owner-only 遗留校验（后端已配合修复）；图片详情页权限语义：permissionList 非空时严格按权限列表，公共图库按本人/管理员
+31. **数据库约束**：space 表唯一索引由 `uk_userId` 调整为 `(userId, spaceType)` 联合唯一，允许“一私有多团队”；创建团队空间需先执行对应 SQL 迁移
 
 ## 九、联调环境与测试账号
 
@@ -203,7 +209,7 @@ src/
 
 ### 当前状态
 
-- 已完成：空间体系、属性搜索、以图搜图、颜色搜索、分享、批量编辑、多级缓存/缩略图、刷新缓存、上传格式扩展、基础图片编辑（裁剪/旋转/缩放）、AI 扩图、空间分析；全部通过静态检查与浏览器联调
+- 已完成：空间体系、属性搜索、以图搜图、颜色搜索、分享、批量编辑、多级缓存/缩略图、刷新缓存、上传格式扩展、基础图片编辑（裁剪/旋转/缩放）、AI 扩图、空间分析、团队空间（成员管理 + 权限控制）；全部通过静态检查与浏览器联调
 - 未提交历史：本文件编写时工作区包含大量未提交改动（空间/搜索/分享/批量编辑等），下次提交建议整体提交一次
 
 ### 已知问题（需要后端配合或后续处理）

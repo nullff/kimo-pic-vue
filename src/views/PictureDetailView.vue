@@ -14,6 +14,7 @@ import { deletePicture, getPictureVoById } from '@/api/pictureController'
 import PictureReviewModal from '@/components/PictureReviewModal.vue'
 import ShareModal from '@/components/ShareModal.vue'
 import { PIC_REVIEW_STATUS_ENUM } from '@/constants/picture'
+import { SPACE_PERMISSION_ENUM } from '@/constants/space'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { downloadImage, formatSize, toHexColor } from '@/utils'
 
@@ -37,12 +38,33 @@ const shareLink = ref('')
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
 const pictureColor = computed(() => toHexColor(picture.value?.picColor))
 
+const permissionList = computed(() => picture.value?.permissionList ?? [])
+
 const canEdit = computed(() => {
   const loginUser = loginUserStore.loginUser
   if (!loginUser.id) {
     return false
   }
   const user = picture.value?.user
+  if (permissionList.value.length > 0) {
+    // 空间内图片：严格按后端权限列表
+    return permissionList.value.includes(SPACE_PERMISSION_ENUM.PICTURE_EDIT)
+  }
+  // 公共图库图片：本人或管理员可编辑
+  return loginUser.id === user?.id || loginUser.userRole === 'admin'
+})
+
+const canDelete = computed(() => {
+  const loginUser = loginUserStore.loginUser
+  if (!loginUser.id) {
+    return false
+  }
+  const user = picture.value?.user
+  if (permissionList.value.length > 0) {
+    // 空间内图片：严格按后端权限列表
+    return permissionList.value.includes(SPACE_PERMISSION_ENUM.PICTURE_DELETE)
+  }
+  // 公共图库图片：本人或管理员可删除
   return loginUser.id === user?.id || loginUser.userRole === 'admin'
 })
 
@@ -252,14 +274,14 @@ watch(
               以图搜图
             </a-button>
 
-            <a-space v-if="canEdit" class="edit-actions" :size="12">
-              <a-button @click="doEdit">
+            <a-space class="edit-actions" :size="12">
+              <a-button v-if="canEdit" @click="doEdit">
                 <template #icon>
                   <EditOutlined />
                 </template>
                 编辑
               </a-button>
-              <a-button danger :loading="deleting" @click="doDelete">
+              <a-button v-if="canDelete" danger :loading="deleting" @click="doDelete">
                 <template #icon>
                   <DeleteOutlined />
                 </template>

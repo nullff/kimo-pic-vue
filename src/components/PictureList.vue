@@ -16,12 +16,16 @@ interface Props {
   dataList?: API.PictureVO[]
   loading?: boolean
   showOp?: boolean
+  canEdit?: boolean
+  canDelete?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   dataList: () => [],
   loading: false,
   showOp: false,
+  canEdit: false,
+  canDelete: false,
 })
 
 const emit = defineEmits<{ reload: [] }>()
@@ -130,11 +134,11 @@ function handleDeleteClick(picture: API.PictureVO, e: Event) {
               <ShareAltOutlined />
               分享
             </a-space>
-            <a-space @click="handleEditClick(item, $event)">
+            <a-space v-if="canEdit" @click="handleEditClick(item, $event)">
               <EditOutlined />
               编辑
             </a-space>
-            <a-space @click="handleDeleteClick(item, $event)">
+            <a-space v-if="canDelete" @click="handleDeleteClick(item, $event)">
               <DeleteOutlined />
               删除
             </a-space>

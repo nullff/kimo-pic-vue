@@ -71,6 +71,12 @@ const routes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    path: '/spaceUserManage/:id',
+    name: 'spaceUserManage',
+    component: () => import('@/views/SpaceUserManagePage.vue'),
+    props: true,
+  },
+  {
     path: '/search_picture',
     name: 'searchPicture',
     component: () => import('@/views/SearchPicturePage.vue'),

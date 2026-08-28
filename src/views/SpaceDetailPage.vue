@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { BarChartOutlined, EditOutlined } from '@ant-design/icons-vue'
+import { BarChartOutlined, EditOutlined, TeamOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { ColorPicker } from 'vue3-colorpicker'
 import 'vue3-colorpicker/style.css'
@@ -9,7 +9,7 @@ import { getSpaceVoById } from '@/api/spaceController'
 import BatchEditPictureModal from '@/components/BatchEditPictureModal.vue'
 import PictureList from '@/components/PictureList.vue'
 import PictureSearchForm from '@/components/PictureSearchForm.vue'
-import { SPACE_LEVEL_MAP } from '@/constants/space'
+import { SPACE_LEVEL_MAP, SPACE_PERMISSION_ENUM, SPACE_TYPE_MAP } from '@/constants/space'
 import { formatSize } from '@/utils'
 
 const props = defineProps<{ id: string | number }>()
@@ -39,6 +39,15 @@ const spacePercent = computed(() => {
   }
   return Math.min(100, Math.round((totalSize * 100) / maxSize))
 })
+
+function createPermissionChecker(permission: string) {
+  return computed(() => (space.value?.permissionList ?? []).includes(permission))
+}
+
+const canManageSpaceUser = createPermissionChecker(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE)
+const canUploadPicture = createPermissionChecker(SPACE_PERMISSION_ENUM.PICTURE_UPLOAD)
+const canEditPicture = createPermissionChecker(SPACE_PERMISSION_ENUM.PICTURE_EDIT)
+const canDeletePicture = createPermissionChecker(SPACE_PERMISSION_ENUM.PICTURE_DELETE)
 
 async function fetchSpaceDetail() {
   spaceLoading.value = true
@@ -157,23 +166,48 @@ onMounted(() => {
     <div v-else-if="space" class="space-card">
       <div class="space-header">
         <div class="space-title-group">
-          <h2 class="space-name">{{ space.spaceName || '未命名空间' }}（私有空间）</h2>
+          <h2 class="space-name">
+            {{ space.spaceName || '未命名空间' }}（{{ SPACE_TYPE_MAP[space.spaceType ?? 0] ?? '私有空间' }}）
+          </h2>
           <a-tag color="purple" class="space-level">
             {{ SPACE_LEVEL_MAP[space.spaceLevel ?? 0] ?? '未知' }}
           </a-tag>
         </div>
 
         <a-space size="middle" class="space-actions">
-          <a-button type="primary" :href="`/add_picture?spaceId=${id}`" target="_blank">
+          <a-button
+            v-if="canUploadPicture"
+            type="primary"
+            :href="`/add_picture?spaceId=${id}`"
+            target="_blank"
+          >
             创建图片
           </a-button>
-          <a-button type="primary" ghost :href="`/space_analyze?spaceId=${id}`" target="_blank">
+          <a-button
+            v-if="canManageSpaceUser"
+            type="primary"
+            ghost
+            :href="`/space_analyze?spaceId=${id}`"
+            target="_blank"
+          >
             <template #icon>
               <BarChartOutlined />
             </template>
             空间分析
           </a-button>
-          <a-button @click="doBatchEdit">
+          <a-button
+            v-if="canManageSpaceUser"
+            type="primary"
+            ghost
+            :href="`/spaceUserManage/${id}`"
+            target="_blank"
+          >
+            <template #icon>
+              <TeamOutlined />
+            </template>
+            成员管理
+          </a-button>
+          <a-button v-if="canEditPicture" @click="doBatchEdit">
             <template #icon>
               <EditOutlined />
             </template>
@@ -207,7 +241,14 @@ onMounted(() => {
         <span v-else class="color-search-tip">选择颜色后自动搜索空间内主色调相似的图片</span>
       </div>
 
-      <PictureList :data-list="dataList" :loading="loading" show-op @reload="fetchData" />
+      <PictureList
+        :data-list="dataList"
+        :loading="loading"
+        show-op
+        :can-edit="canEditPicture"
+        :can-delete="canDeletePicture"
+        @reload="fetchData"
+      />
 
       <a-pagination
         class="space-pagination"

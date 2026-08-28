@@ -5,7 +5,12 @@ import { message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
 import { deleteSpace, listSpaceByPage } from '@/api/spaceController'
 import { useElementSize } from '@/composables/useElementSize'
-import { SPACE_LEVEL_MAP, SPACE_LEVEL_OPTIONS } from '@/constants/space'
+import {
+  SPACE_LEVEL_MAP,
+  SPACE_LEVEL_OPTIONS,
+  SPACE_TYPE_MAP,
+  SPACE_TYPE_OPTIONS,
+} from '@/constants/space'
 import { formatSize } from '@/utils'
 
 const loading = ref(false)
@@ -26,6 +31,7 @@ const searchParams = reactive<API.SpaceQueryRequest>({
 const columns: TableColumnsType = [
   { title: 'ID', dataIndex: 'id', key: 'id', width: 100 },
   { title: '空间名称', dataIndex: 'spaceName', key: 'spaceName', width: 180 },
+  { title: '空间类别', dataIndex: 'spaceType', key: 'spaceType', width: 100 },
   { title: '空间级别', dataIndex: 'spaceLevel', key: 'spaceLevel', width: 100 },
   { title: '使用情况', dataIndex: 'spaceUseInfo', key: 'spaceUseInfo', width: 220 },
   { title: '用户 ID', dataIndex: 'userId', key: 'userId', width: 120 },
@@ -65,6 +71,7 @@ function doSearch() {
 function doReset() {
   searchParams.spaceName = undefined
   searchParams.spaceLevel = undefined
+  searchParams.spaceType = undefined
   searchParams.userId = undefined
   searchParams.current = 1
   fetchData()
@@ -148,6 +155,15 @@ onMounted(fetchData)
             allow-clear
           />
         </a-form-item>
+        <a-form-item label="空间类别">
+          <a-select
+            v-model:value="searchParams.spaceType"
+            :options="SPACE_TYPE_OPTIONS"
+            placeholder="请选择空间类别"
+            style="min-width: 160px"
+            allow-clear
+          />
+        </a-form-item>
         <a-form-item label="用户 ID">
           <a-input
             v-model:value="searchParams.userId"
@@ -179,6 +195,10 @@ onMounted(fetchData)
           @change="doTableChange"
         >
           <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'spaceType'">
+              <a-tag color="geekblue">{{ SPACE_TYPE_MAP[record.spaceType] ?? '未知' }}</a-tag>
+            </template>
+
             <template v-if="column.dataIndex === 'spaceLevel'">
               <a-tag color="blue">{{ SPACE_LEVEL_MAP[record.spaceLevel] ?? '未知' }}</a-tag>
             </template>

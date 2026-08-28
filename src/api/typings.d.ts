@@ -107,6 +107,15 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseListSpaceUserVO = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: SpaceUserVO[]
+    /** 提示信息 */
+    message?: string
+  }
+
   type BaseResponseLoginUserVO = {
     /** 状态码 */
     code?: number
@@ -220,6 +229,15 @@ declare namespace API {
     code?: number
     /** 响应数据 */
     data?: SpaceUsageAnalyzeResponse
+    /** 提示信息 */
+    message?: string
+  }
+
+  type BaseResponseSpaceUser = {
+    /** 状态码 */
+    code?: number
+    /** 响应数据 */
+    data?: SpaceUser
     /** 提示信息 */
     message?: string
   }
@@ -661,6 +679,8 @@ declare namespace API {
     updateTime?: string
     /** 创建用户信息 */
     user?: UserVO
+    /** 权限列表 */
+    permissionList?: string[]
   }
 
   type SearchPictureByColorRequest = {
@@ -692,6 +712,8 @@ declare namespace API {
     totalCount?: number
     /** 创建用户 id */
     userId?: number
+    /** 空间类型：0-私有 1-团队 */
+    spaceType?: number
     /** 创建时间 */
     createTime?: string
     /** 编辑时间 */
@@ -705,6 +727,8 @@ declare namespace API {
     spaceName?: string
     /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
     spaceLevel?: number
+    /** 空间类型：0-私有 1-团队 */
+    spaceType?: number
   }
 
   type SpaceCategoryAnalyzeRequest = {
@@ -756,6 +780,8 @@ declare namespace API {
     spaceName?: string
     /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
     spaceLevel?: number
+    /** 空间类型：0-私有 1-团队 */
+    spaceType?: number
   }
 
   type SpaceRankAnalyzeRequest = {
@@ -832,6 +858,30 @@ declare namespace API {
     countUsageRatio?: number
   }
 
+  type SpaceUser = {
+    /** id */
+    id?: number
+    /** 空间 id */
+    spaceId?: number
+    /** 用户 id */
+    userId?: number
+    /** 空间角色：viewer/editor/admin */
+    spaceRole?: string
+    /** 创建时间 */
+    createTime?: string
+    /** 更新时间 */
+    updateTime?: string
+  }
+
+  type SpaceUserAddRequest = {
+    /** 空间 ID */
+    spaceId?: number
+    /** 用户 ID */
+    userId?: number
+    /** 空间角色：viewer/editor/admin */
+    spaceRole?: string
+  }
+
   type SpaceUserAnalyzeRequest = {
     /** 空间 ID（仅在queryPublic和queryAll都为false时生效） */
     spaceId?: number
@@ -852,6 +902,43 @@ declare namespace API {
     count?: number
   }
 
+  type SpaceUserEditRequest = {
+    /** 空间用户id */
+    id?: number
+    /** 空间角色：viewer/editor/admin */
+    spaceRole?: string
+  }
+
+  type SpaceUserQueryRequest = {
+    /** ID */
+    id?: number
+    /** 空间 ID */
+    spaceId?: number
+    /** 用户 ID */
+    userId?: number
+    /** 空间角色：viewer/editor/admin */
+    spaceRole?: string
+  }
+
+  type SpaceUserVO = {
+    /** id */
+    id?: number
+    /** 空间 id */
+    spaceId?: number
+    /** 用户 id */
+    userId?: number
+    /** 空间角色：viewer/editor/admin */
+    spaceRole?: string
+    /** 创建时间 */
+    createTime?: string
+    /** 更新时间 */
+    updateTime?: string
+    /** 用户信息 */
+    user?: UserVO
+    /** 空间信息 */
+    space?: SpaceVO
+  }
+
   type SpaceVO = {
     /** id */
     id?: number
@@ -859,6 +946,8 @@ declare namespace API {
     spaceName?: string
     /** 空间级别：0-普通版 1-专业版 2-旗舰版 */
     spaceLevel?: number
+    /** 空间类型：0-私有 1-团队 */
+    spaceType?: number
     /** 空间图片的最大总大小 */
     maxSize?: number
     /** 空间图片的最大数量 */
@@ -877,6 +966,8 @@ declare namespace API {
     updateTime?: string
     /** 创建用户信息 */
     user?: UserVO
+    /** 权限列表 */
+    permissionList?: string[]
   }
 
   type testDownloadFileParams = {

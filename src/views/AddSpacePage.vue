@@ -8,7 +8,12 @@ import {
   listSpaceLevel,
   updateSpace,
 } from '@/api/spaceController'
-import { SPACE_LEVEL_ENUM, SPACE_LEVEL_OPTIONS } from '@/constants/space'
+import {
+  SPACE_LEVEL_ENUM,
+  SPACE_LEVEL_OPTIONS,
+  SPACE_TYPE_ENUM,
+  SPACE_TYPE_MAP,
+} from '@/constants/space'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { formatSize } from '@/utils'
 
@@ -22,11 +27,20 @@ const spaceLevelList = ref<API.SpaceLevel[]>([])
 
 const isEdit = computed(() => Boolean(route.query.id))
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
-const pageTitle = computed(() => (isEdit.value ? '编辑空间' : '创建空间'))
+const spaceType = computed(() => {
+  if (route.query?.type) {
+    return Number(route.query.type)
+  }
+  return formData.spaceType ?? SPACE_TYPE_ENUM.PRIVATE
+})
+const pageTitle = computed(
+  () => `${isEdit.value ? '修改' : '创建'}${SPACE_TYPE_MAP[spaceType.value] ?? '空间'}`,
+)
 
 const formData = reactive<API.SpaceAddRequest>({
   spaceName: '',
   spaceLevel: SPACE_LEVEL_ENUM.COMMON,
+  spaceType: SPACE_TYPE_ENUM.PRIVATE,
 })
 
 const spaceLevelConfig = computed(() =>
@@ -54,6 +68,7 @@ async function getOldSpace() {
       oldSpace.value = data
       formData.spaceName = data.spaceName ?? ''
       formData.spaceLevel = data.spaceLevel ?? SPACE_LEVEL_ENUM.COMMON
+      formData.spaceType = data.spaceType ?? SPACE_TYPE_ENUM.PRIVATE
     } else {
       message.error(`获取空间信息失败，${res.data.message ?? '未知错误'}`)
     }
@@ -84,6 +99,7 @@ async function handleSubmit() {
       const res = await addSpace({
         spaceName: formData.spaceName,
         spaceLevel: formData.spaceLevel,
+        spaceType: spaceType.value,
       })
       if (res.data.code === 0 && res.data.data) {
         message.success('创建成功')

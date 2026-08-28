@@ -18,6 +18,7 @@ async function checkUserSpace() {
     userId: loginUser.id as unknown as number,
     current: 1,
     pageSize: 1,
+    spaceType: 0,
   })
   if (res.data.code === 0) {
     const space = res.data.data?.records?.[0]
