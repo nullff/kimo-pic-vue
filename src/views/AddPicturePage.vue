@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { EditOutlined, FullscreenOutlined } from '@ant-design/icons-vue'
@@ -8,6 +8,8 @@ import UrlPictureUpload from '@/components/UrlPictureUpload.vue'
 import ImageCropperModal from '@/components/ImageCropperModal.vue'
 import ImageOutPaintingModal from '@/components/ImageOutPaintingModal.vue'
 import { editPicture, getPictureVoById, listPictureTagCategory } from '@/api/pictureController'
+import { getSpaceVoById } from '@/api/spaceController'
+import { SPACE_PERMISSION_ENUM, SPACE_TYPE_ENUM } from '@/constants/space'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +17,7 @@ const submitting = ref(false)
 const urlQuery = typeof route.query.url === 'string' ? route.query.url : undefined
 const uploadType = ref<'file' | 'url'>(urlQuery ? 'url' : 'file')
 const picture = ref<API.PictureVO>()
+const space = ref<API.SpaceVO>()
 const pictureForm = reactive<Partial<API.PictureEditRequest>>({})
 const categoryOptions = ref<{ value: string; label: string }[]>([])
 const tagOptions = ref<{ value: string; label: string }[]>([])
@@ -29,6 +32,32 @@ const spaceId = computed<string | undefined>(() => {
     return querySpaceId
   }
   return picture.value?.spaceId ? String(picture.value.spaceId) : undefined
+})
+
+let spaceFetchSeq = 0
+watchEffect(async () => {
+  const id = spaceId.value
+  const seq = ++spaceFetchSeq
+  space.value = undefined
+  if (!id) {
+    return
+  }
+  const res = await getSpaceVoById({ id: id as unknown as number })
+  if (seq !== spaceFetchSeq) {
+    return
+  }
+  if (res.data.code === 0 && res.data.data) {
+    space.value = res.data.data
+  }
+})
+
+const canEditPicture = computed(() => {
+  const currentSpace = space.value
+  if (!currentSpace || currentSpace.spaceType !== SPACE_TYPE_ENUM.TEAM) {
+    return true
+  }
+  const permissionList = currentSpace.permissionList ?? []
+  return permissionList.length === 0 || permissionList.includes(SPACE_PERMISSION_ENUM.PICTURE_EDIT)
 })
 
 function onSuccess(newPicture: API.PictureVO) {
@@ -143,10 +172,12 @@ onMounted(() => {
 
       <div v-if="picture" class="edit-bar">
         <a-space size="middle">
-          <a-button type="primary" ghost @click="doEditPicture">
-            <template #icon><EditOutlined /></template>
-            编辑图片
-          </a-button>
+          <a-tooltip :title="canEditPicture ? '' : '当前账号没有编辑权限'">
+            <a-button type="primary" ghost :disabled="!canEditPicture" @click="doEditPicture">
+              <template #icon><EditOutlined /></template>
+              编辑图片
+            </a-button>
+          </a-tooltip>
           <a-button type="primary" ghost @click="doImagePainting">
             <template #icon><FullscreenOutlined /></template>
             AI 扩图
@@ -157,6 +188,7 @@ onMounted(() => {
           :image-url="picture.url"
           :picture="picture"
           :space-id="spaceId"
+          :space="space"
           @success="onCropSuccess"
         />
         <ImageOutPaintingModal

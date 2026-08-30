@@ -20,6 +20,7 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8123',
         changeOrigin: true,
+        ws: true,
       },
       // 图片托管在腾讯云 COS，通过同源代理避免 canvas 跨域污染（生产环境需 nginx 同样代理 /cos）
       '/cos': {

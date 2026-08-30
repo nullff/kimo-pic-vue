@@ -1,21 +1,35 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { message } from 'ant-design-vue'
+import { UserOutlined } from '@ant-design/icons-vue'
 import { VueCropper } from 'vue-cropper'
 import 'vue-cropper/dist/index.css'
 import request from '@/request'
+import { useLoginUserStore } from '@/stores/loginUser'
+import { SPACE_PERMISSION_ENUM, SPACE_TYPE_ENUM } from '@/constants/space'
+import {
+  PICTURE_EDIT_ACTION_ENUM,
+  PICTURE_EDIT_MESSAGE_TYPE_ENUM,
+} from '@/constants/picture'
+import PictureEditWebSocket, {
+  type PictureEditAction,
+  type PictureEditResponseMessage,
+} from '@/utils/pictureEditWebSocket'
 import { rotateImageToBlob, toLocalImageUrl } from '@/utils/image'
 
 interface Props {
   imageUrl?: string
   picture?: API.PictureVO
   spaceId?: string | number
+  space?: API.SpaceVO
 }
 
 const props = defineProps<Props>()
 const emit = defineEmits<{
   success: [picture: API.PictureVO]
 }>()
+
+const loginUserStore = useLoginUserStore()
 
 const visible = ref(false)
 const loading = ref(false)
@@ -24,6 +38,13 @@ const loadError = ref(false)
 const aspectRatio = ref('free')
 const rotation = ref(0)
 const cropperImg = ref<string>()
+
+// 协同编辑状态（仅团队空间使用）
+const editingUser = ref<API.UserVO>()
+const connectionStatus = ref<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle')
+const iAmEditing = ref(false)
+const pendingActions = ref<PictureEditAction[]>([])
+let websocket: PictureEditWebSocket | null = null
 
 const cropperRef = ref<InstanceType<typeof VueCropper>>()
 const originalImage = ref<HTMLImageElement>()
@@ -39,6 +60,32 @@ const ASPECT_RATIO_OPTIONS = [
   { label: '3:4', value: '3:4' },
   { label: '9:16', value: '9:16' },
 ]
+
+const isTeamSpace = computed(() => props.space?.spaceType === SPACE_TYPE_ENUM.TEAM)
+
+const hasEditPermission = computed(() => {
+  const space = props.space
+  if (!space || space.spaceType !== SPACE_TYPE_ENUM.TEAM) {
+    return true
+  }
+  const permissionList = space.permissionList ?? []
+  return permissionList.length === 0 || permissionList.includes(SPACE_PERMISSION_ENUM.PICTURE_EDIT)
+})
+
+function isCurrentUser(id?: number | string) {
+  return Boolean(id) && String(id) === String(loginUserStore.loginUser.id)
+}
+
+const canEnterEdit = computed(() => !editingUser.value)
+
+const canExitEdit = computed(() => Boolean(editingUser.value && isCurrentUser(editingUser.value.id)))
+
+const canEdit = computed(() => {
+  if (!isTeamSpace.value) {
+    return true
+  }
+  return canExitEdit.value
+})
 
 const currentAspectRatio = computed<[number, number]>(() => {
   if (aspectRatio.value === 'free') {
@@ -78,6 +125,144 @@ function revokeRotatedUrl() {
     URL.revokeObjectURL(rotatedObjectUrl)
     rotatedObjectUrl = undefined
   }
+}
+
+// ===== 协同编辑（仅团队空间）=====
+
+function resetCollaborationState() {
+  editingUser.value = undefined
+  iAmEditing.value = false
+  pendingActions.value = []
+  connectionStatus.value = 'idle'
+}
+
+function disconnectWebSocket() {
+  if (websocket) {
+    websocket.disconnect()
+    websocket = null
+  }
+  resetCollaborationState()
+}
+
+function initWebsocket() {
+  const pictureId = props.picture?.id
+  if (!pictureId || !visible.value || !isTeamSpace.value || !hasEditPermission.value) {
+    return
+  }
+  if (websocket) {
+    websocket.disconnect()
+    websocket = null
+  }
+  const ws = new PictureEditWebSocket(pictureId)
+  websocket = ws
+  connectionStatus.value = 'connecting'
+  ws.on('open', handleWsOpen)
+  ws.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.INFO, handleWsInfo)
+  ws.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.ERROR, handleWsError)
+  ws.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.ENTER_EDIT, handleWsEnterEdit)
+  ws.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.EXIT_EDIT, handleWsExitEdit)
+  ws.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.EDIT_ACTION, handleWsEditAction)
+  ws.on('close', handleWsClose)
+  ws.connect()
+}
+
+watchEffect(() => {
+  const shouldConnect =
+    visible.value && isTeamSpace.value && Boolean(props.picture?.id) && hasEditPermission.value
+  if (shouldConnect) {
+    initWebsocket()
+  } else if (websocket) {
+    disconnectWebSocket()
+  }
+})
+
+function handleWsOpen() {
+  connectionStatus.value = 'connected'
+  if (!visible.value || !isTeamSpace.value) {
+    return
+  }
+  // 打开时无人编辑则自动进入；断线重连时若之前是自己编辑，则重新抢回编辑权
+  if (iAmEditing.value || canEnterEdit.value) {
+    enterEdit()
+  }
+}
+
+function handleWsInfo(msg?: PictureEditResponseMessage) {
+  if (!msg || !msg.message?.includes('正在编辑') || !msg.user) {
+    return
+  }
+  // 兼容“加入时已有人在编辑”：后端用 INFO 通知当前编辑者
+  editingUser.value = msg.user
+  iAmEditing.value = isCurrentUser(msg.user.id)
+}
+
+function handleWsError(msg?: PictureEditResponseMessage) {
+  message.error(msg?.message || '协同编辑出错，请重试')
+}
+
+function handleWsEnterEdit(msg?: PictureEditResponseMessage) {
+  if (!msg?.user) {
+    return
+  }
+  editingUser.value = msg.user
+  iAmEditing.value = isCurrentUser(msg.user.id)
+  if (msg.message) {
+    message.info(msg.message)
+  }
+}
+
+function handleWsExitEdit(msg?: PictureEditResponseMessage) {
+  if (!msg?.user) {
+    return
+  }
+  if (isCurrentUser(msg.user.id)) {
+    iAmEditing.value = false
+  }
+  editingUser.value = undefined
+  if (msg.message) {
+    message.info(msg.message)
+  }
+}
+
+function handleWsEditAction(msg?: PictureEditResponseMessage) {
+  if (!msg?.editAction) {
+    return
+  }
+  if (originalImage.value && !loadError.value) {
+    applyRemoteAction(msg.editAction)
+  } else {
+    // 图片尚未加载完成时先入队，加载完成后统一回放
+    pendingActions.value.push(msg.editAction)
+  }
+}
+
+function applyRemoteAction(action: PictureEditAction) {
+  switch (action) {
+    case PICTURE_EDIT_ACTION_ENUM.ROTATE_LEFT:
+      applyRotateLeft()
+      break
+    case PICTURE_EDIT_ACTION_ENUM.ROTATE_RIGHT:
+      applyRotateRight()
+      break
+    case PICTURE_EDIT_ACTION_ENUM.ZOOM_IN:
+      applyScale(1)
+      break
+    case PICTURE_EDIT_ACTION_ENUM.ZOOM_OUT:
+      applyScale(-1)
+      break
+  }
+}
+
+function handleWsClose(event?: CloseEvent) {
+  if (event?.code === 4001) {
+    // 后端自定义关闭码：登录状态已失效
+    message.error('登录状态已失效，请重新登录')
+    disconnectWebSocket()
+    return
+  }
+  connectionStatus.value = 'disconnected'
+  // 保留 iAmEditing 标记，重连成功后由本人重新抢回编辑权
+  editingUser.value = undefined
 }
 
 function openModal() {
@@ -166,20 +351,61 @@ async function applyRotation(deg: number) {
   }
 }
 
-function rotateLeft() {
+function applyRotateLeft() {
   rotation.value = normalizeAngle(rotation.value - 90)
 }
 
-function rotateRight() {
+function applyRotateRight() {
   rotation.value = normalizeAngle(rotation.value + 90)
+}
+
+function rotateLeft() {
+  applyRotateLeft()
+  editAction(PICTURE_EDIT_ACTION_ENUM.ROTATE_LEFT)
+}
+
+function rotateRight() {
+  applyRotateRight()
+  editAction(PICTURE_EDIT_ACTION_ENUM.ROTATE_RIGHT)
 }
 
 function resetRotation() {
   rotation.value = 0
 }
 
-function changeScale(num: number) {
+function applyScale(num: number) {
   cropperRef.value?.changeScale(num)
+}
+
+function changeScale(num: number, sync = true) {
+  applyScale(num)
+  if (sync) {
+    editAction(num > 0 ? PICTURE_EDIT_ACTION_ENUM.ZOOM_IN : PICTURE_EDIT_ACTION_ENUM.ZOOM_OUT)
+  }
+}
+
+function editAction(action: PictureEditAction) {
+  websocket?.sendMessage({
+    type: PICTURE_EDIT_MESSAGE_TYPE_ENUM.EDIT_ACTION,
+    editAction: action,
+  })
+}
+
+function enterEdit() {
+  websocket?.sendMessage({ type: PICTURE_EDIT_MESSAGE_TYPE_ENUM.ENTER_EDIT })
+}
+
+function exitEdit() {
+  websocket?.sendMessage({ type: PICTURE_EDIT_MESSAGE_TYPE_ENUM.EXIT_EDIT })
+}
+
+function flushPendingActions() {
+  if (!originalImage.value || loadError.value) {
+    return
+  }
+  const actions = pendingActions.value
+  pendingActions.value = []
+  actions.forEach((action) => applyRemoteAction(action))
 }
 
 function handleImgLoad(status: string) {
@@ -187,6 +413,7 @@ function handleImgLoad(status: string) {
     loadError.value = true
   } else if (status === 'success') {
     loadError.value = false
+    flushPendingActions()
   }
 }
 
@@ -248,7 +475,13 @@ function closeModal() {
   aspectRatio.value = 'free'
   cropperImg.value = undefined
   loadError.value = false
+  disconnectWebSocket()
 }
+
+onUnmounted(() => {
+  window.clearTimeout(rotateTimer)
+  disconnectWebSocket()
+})
 
 defineExpose({ openModal })
 </script>
@@ -264,6 +497,44 @@ defineExpose({ openModal })
     :keyboard="!uploading"
     @cancel="closeModal"
   >
+    <div v-if="isTeamSpace" class="collab-bar">
+      <div class="collab-status">
+        <span class="status-dot" :class="connectionStatus"></span>
+        <a-avatar
+          v-if="connectionStatus === 'connected' && editingUser"
+          :size="22"
+          :src="editingUser.userAvatar"
+        >
+          <template #icon><UserOutlined /></template>
+        </a-avatar>
+        <span v-if="connectionStatus === 'connected' && editingUser" class="collab-text">
+          {{ editingUser.userName }}正在编辑{{ canEdit ? '' : '，操作已锁定' }}
+        </span>
+        <span v-else-if="connectionStatus === 'connected'" class="collab-text">
+          当前空闲，可进入编辑
+        </span>
+        <span v-else-if="connectionStatus === 'connecting'" class="collab-text">
+          正在连接协作服务…
+        </span>
+        <span v-else class="collab-text">连接断开，正在重连…</span>
+      </div>
+      <div class="collab-actions">
+        <a-button
+          v-if="canEnterEdit"
+          size="small"
+          type="primary"
+          ghost
+          :disabled="connectionStatus !== 'connected'"
+          @click="enterEdit"
+        >
+          进入编辑
+        </a-button>
+        <a-button v-if="canExitEdit" size="small" danger ghost @click="exitEdit">
+          退出编辑
+        </a-button>
+      </div>
+    </div>
+
     <a-spin :spinning="loading" tip="旋转处理中…">
       <div class="cropper-area">
         <VueCropper
@@ -291,7 +562,21 @@ defineExpose({ openModal })
       class="cropper-alert"
     />
 
-    <div class="cropper-toolbar">
+    <div v-if="isTeamSpace" class="cropper-toolbar">
+      <div class="toolbar-row">
+        <span class="toolbar-label">操作</span>
+        <a-button-group size="small">
+          <a-button :disabled="!canEdit" @click="rotateLeft">左旋 90°</a-button>
+          <a-button :disabled="!canEdit" @click="rotateRight">右旋 90°</a-button>
+        </a-button-group>
+        <a-button-group size="small">
+          <a-button :disabled="!canEdit" @click="changeScale(-1)">缩小</a-button>
+          <a-button :disabled="!canEdit" @click="changeScale(1)">放大</a-button>
+        </a-button-group>
+      </div>
+    </div>
+
+    <div v-else class="cropper-toolbar">
       <div class="toolbar-row">
         <span class="toolbar-label">裁剪比例</span>
         <a-radio-group v-model:value="aspectRatio" size="small" button-style="solid">
@@ -336,7 +621,7 @@ defineExpose({ openModal })
       <a-button
         type="primary"
         :loading="uploading"
-        :disabled="loadError"
+        :disabled="loadError || !canEdit"
         @click="handleConfirm"
       >
         保存图片
@@ -348,6 +633,62 @@ defineExpose({ openModal })
 <style scoped>
 .image-cropper-modal :deep(.ant-modal-body) {
   padding-top: 8px;
+}
+
+.collab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #eaf6ff, #f4faff);
+  border: 1px solid #d9ebfb;
+  border-radius: 12px;
+}
+
+.collab-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c3d0e0;
+}
+
+.status-dot.connected {
+  background: #52c41a;
+  box-shadow: 0 0 0 3px rgba(82, 196, 26, 0.15);
+}
+
+.status-dot.connecting {
+  background: #faad14;
+  box-shadow: 0 0 0 3px rgba(250, 173, 20, 0.15);
+}
+
+.status-dot.disconnected {
+  background: #ff4d4f;
+  box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.15);
+}
+
+.collab-text {
+  overflow: hidden;
+  color: #0e2a47;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collab-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
 }
 
 .cropper-area {
